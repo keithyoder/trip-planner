@@ -224,6 +224,8 @@ pt:
     show:
       route_details: "Detalhes da rota"
       back_to_routes: "Voltar para rotas"
+      day_plan_pdf: "PDF do plano do dia"
+      day_plan_pdf_failed: "Não foi possível criar o PDF do plano do dia: %{error}"
       day: "Dia"
       route_name: "Nome da rota"
       from: "De"

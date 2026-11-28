@@ -128,6 +128,20 @@ module Waypoints
       @planned_date = route_sequence&.date || trip&.start_on
     end
 
+    # The temperature (°C) expected at an hour, from the stored estimate only:
+    # never calls the weather API, however old or missing the row is. For
+    # renderers that must not wait on a third party.
+    # @param hour [Integer] 0–23
+    # @return [Float, nil]
+    def cached_temperature(hour)
+      return unless lonlat && planned_date
+
+      estimate = WeatherEstimate.for_location(lonlat.y.to_f.round(2), lonlat.x.to_f.round(2), planned_date)
+      return unless estimate
+
+      ::Weather::HourlyTemperature.new(estimate.to_weather_result, solar_position(planned_date)).at(hour)
+    end
+
     private
 
     # Read from DB first by coordinate+date. Fetch from API on miss or stale

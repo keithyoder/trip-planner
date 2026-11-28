@@ -35,6 +35,7 @@ Rails.application.routes.draw do
     resources :routes do
       member do
         get :network_coverage
+        get :day_plan_pdf
         post :calculate
         post :generate_day_plan
       end
