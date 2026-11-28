@@ -33,7 +33,8 @@ bin/rails stimulus:manifest:update   # after adding a Stimulus controller
 - **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation: `/openelevationservice/v0/line`
 - **Google Maps Directions** for transit legs (`ENV['GOOGLE_MAPS_API_KEY']`)
 - **Stadia Maps** (`osm_bright`) for web tiles. **Print/PDF maps use OSM standard tiles** because they show highway shields
-- Overpass API (POIs), osm-boundaries.com, Open Topo Data, Open Exchange Rates
+- Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open Exchange Rates
+- Exchange rates are cached in `storage/exchange_rates.json` (the free API quota is limited). Boot only calls the API when that file is missing; `bin/rails exchange_rates:refresh` updates it, then restart the app to load it
 - Secrets live in `.env` / `.env.production` (dotenv). Never commit them
 
 ## Architecture

@@ -11,6 +11,7 @@
 /tmp/
 /node_modules/
 /log/
+/storage/exchange_rates.json
 
 # Used by dotenv library to load environment variables.
 # .env

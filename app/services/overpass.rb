@@ -1,16 +1,7 @@
 # frozen_string_literal: true
 
-require 'net/http'
-
 class Overpass
-  class RateLimitError < StandardError; end
-  class QueryError < StandardError; end
-
   attr_reader :response
-
-  API_URL = URI('https://overpass-api.de/api/interpreter').freeze
-  RETRY_ATTEMPTS = 3
-  RETRY_DELAY_SECONDS = 15
 
   CATEGORIES = {
     fuel: { query: "'amenity'='fuel'", distance: 500, types: %i[node way] },
@@ -49,7 +40,7 @@ class Overpass
     query = build_query
     Rails.logger.debug "[Overpass] Query: #{query}"
 
-    @response = query_with_retry(query)
+    @response = Client.new.query(query).deep_symbolize_keys
   end
 
   def close_to_route
@@ -106,45 +97,6 @@ class Overpass
     end
 
     "[out:json][timeout:90];(#{queries.join(';')};);out body geom;"
-  end
-
-  def query_with_retry(query)
-    RETRY_ATTEMPTS.times do |attempt|
-      return perform_request(query)
-    rescue QueryError => e
-      handle_error(e, attempt)
-    rescue JSON::ParserError => e
-      handle_error(e, attempt)
-    end
-  end
-
-  def perform_request(query)
-    http = Net::HTTP.new(API_URL.host, API_URL.port)
-    http.use_ssl = true
-    http.verify_mode = OpenSSL::SSL::VERIFY_NONE if Rails.env.development?
-
-    response = http.post(
-      API_URL.path,
-      "data=#{URI.encode_www_form_component(query)}",
-      'Accept' => 'application/json',
-      'Content-Type' => 'application/x-www-form-urlencoded'
-    )
-
-    unless response.is_a?(Net::HTTPSuccess)
-      Rails.logger.error "[Overpass] HTTP #{response.code}: #{response.body.truncate(500)}"
-      raise QueryError, "Overpass returned HTTP #{response.code}"
-    end
-
-    JSON.parse(response.body, symbolize_names: true)
-  end
-
-  def handle_error(error, attempt)
-    Rails.logger.warn "[Overpass] Error on attempt #{attempt + 1}/#{RETRY_ATTEMPTS}: #{error.message}"
-
-    raise RateLimitError, "Overpass API failed after #{RETRY_ATTEMPTS} attempts" if attempt == RETRY_ATTEMPTS - 1
-
-    Rails.logger.info "[Overpass] Retrying in #{RETRY_DELAY_SECONDS}s..."
-    sleep(RETRY_DELAY_SECONDS)
   end
 
   # -- Geometry ------------------------------------------------------------
