@@ -7,7 +7,7 @@ module Renderer
     # they'd visually collide at that page's own zoom level, they're
     # clustered and re-rendered as a small, much-more-zoomed-in mini map in
     # a free page corner -- one whose rectangle the main route doesn't pass
-    # through and doesn't overlap the title band/north arrow/scale bar.
+    # through and doesn't overlap the title box/north arrow/scale bar.
     #
     # Reuses Renderer::Map::DrawingPrimitives (the same basemap/route/
     # waypoint drawing code as the full page) so each inset looks and
@@ -67,7 +67,9 @@ module Renderer
       # than this visually collide at the main page's own zoom level.
       INSET_CLUSTER_PIXEL_THRESHOLD = 26.0
       INSET_MIN_CLUSTER_SIZE = 2
-      TITLE_BAND_RESERVED_HEIGHT = 46.0
+      # Boxes in the top corners start below this, clear of a title box or the
+      # north arrow.
+      TOP_RESERVED_HEIGHT = 46.0
       NORTH_ARROW_RESERVED_WIDTH = 30.0
       NORTH_ARROW_RESERVED_HEIGHT = 40.0
       SCALE_BAR_RESERVED_WIDTH_FRACTION = 0.40
@@ -98,8 +100,10 @@ module Renderer
       # @param main_route_points [Array<[Float, Float]>] the main route's
       #   line already converted to page points, used to avoid placing an
       #   inset over a corner the route actually passes through.
+      # @param title_rect [Hash] where the page's title box will be drawn
       # @return [Array<Plan>]
-      def plan(main_tile_result, main_area, page_waypoints, main_route_points)
+      def plan(main_tile_result, main_area, page_waypoints, main_route_points, title_rect:)
+        @title_rect = title_rect
         clusters = cluster_waypoints_for_insets(page_waypoints, main_tile_result, main_area)
                    .reject { |c| start_end_loop_closure?(c) }
         return [] if clusters.blank?
@@ -237,12 +241,12 @@ module Renderer
       end
 
       # Picks the first candidate corner (in CORNER_PRIORITY order) whose
-      # would-be inset rectangle doesn't overlap the title band, north
+      # would-be inset rectangle doesn't overlap the title box, north
       # arrow, or scale bar, and has no main route point within
       # INSET_ROUTE_CLEARANCE of it -- i.e. a corner the route genuinely
       # doesn't pass through OR hug the edge of on this page.
       def choose_inset_corner(area, main_route_points, used_corners, width, height)
-        reserved_rects = [title_band_rect(area), north_arrow_reserved_rect(area), scale_bar_reserved_rect(area)]
+        reserved_rects = [@title_rect, north_arrow_reserved_rect(area), scale_bar_reserved_rect(area)]
 
         (CORNER_PRIORITY - used_corners).find do |corner|
           rect = inset_rect(area, corner, width, height)
@@ -275,10 +279,6 @@ module Renderer
         [width, height]
       end
 
-      def title_band_rect(area)
-        { left: area.left, right: area.right, bottom: area.top - TITLE_BAND_RESERVED_HEIGHT, top: area.top }
-      end
-
       def north_arrow_reserved_rect(area)
         { left: area.right - NORTH_ARROW_RESERVED_WIDTH, right: area.right,
           bottom: area.top - NORTH_ARROW_RESERVED_HEIGHT, top: area.top }
@@ -302,7 +302,7 @@ module Renderer
                       end
 
         if corner.to_s.start_with?('top')
-          top = area.top - TITLE_BAND_RESERVED_HEIGHT - INSET_MARGIN
+          top = area.top - TOP_RESERVED_HEIGHT - INSET_MARGIN
           bottom = top - height
         else
           bottom = area.bottom + INSET_MARGIN
@@ -345,7 +345,10 @@ module Renderer
         pdf.fill_color('000000')
 
         draw_basemap_image(pdf, tile_result, inset_area)
-        draw_surface_coded_centerline(pdf, all_coordinates, inset_range, tile_result, inset_area) if inset_range
+        if inset_range
+          clip_to(pdf, inset_area) { draw_inset_route(pdf, all_coordinates, inset_range, tile_result, inset_area) }
+        end
+        draw_basemap_labels(pdf, tile_result, inset_area)
 
         inset_route_points = if inset_range
                                all_coordinates[inset_range].map do |lon, lat, *|
@@ -400,8 +403,7 @@ module Renderer
 
       # Index range (into the FULL route geometry) of every coordinate
       # falling inside the inset's bbox -- min..max of matches, so the
-      # inset's route line reuses draw_surface_coded_centerline exactly
-      # like the main page.
+      # inset's route line is drawn by the same code as the main page's.
       def coordinate_range_in_bbox(all_coordinates, bbox)
         matching = all_coordinates.each_index.select do |i|
           Renderer::Map::PageGeometry.within_bbox_coords?(all_coordinates[i], bbox)

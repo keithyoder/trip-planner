@@ -21,7 +21,7 @@ module Renderer
     #   - Renderer::Map::CoverageOverlay  -- the cellular coverage wash
     #   - Renderer::Map::Inset            -- corner insets for crowded
     #                                          waypoint clusters
-    #   - Renderer::Map::Decorations      -- title band, scale bar, north
+    #   - Renderer::Map::Decorations      -- title box, scale bar, north
     #                                          arrow
     #
     # This intentionally does NOT hand-roll road/border styling -- the tile
@@ -60,7 +60,6 @@ module Renderer
       include Renderer::Map::DrawingPrimitives
       include Renderer::Map::Decorations
 
-      BBOX_PAD_FRACTION = 0.10
       INSET_COVERAGE_BOX_COLOR = '333333'
 
       # Maximum geographic width/height a single page's map may cover. Real
@@ -129,16 +128,7 @@ module Renderer
         area = pdf.bounds
         segment_coords = all_coordinates[range]
 
-        # Two-pass bbox: first from the route alone, to decide which
-        # waypoints are actually "in play" for this page; then recomputed
-        # including those, so the page widens slightly if a relevant
-        # waypoint (e.g. a POI set back from the road) sits just outside
-        # the raw route line's own bounds.
-        route_only_bbox = Renderer::Map::PageGeometry.compute_bbox(segment_coords, [], area,
-                                                                   pad_fraction: BBOX_PAD_FRACTION)
-        segment_waypoints = all_waypoints.select { |wp| Renderer::Map::PageGeometry.within_bbox?(wp, route_only_bbox) }
-        bbox = Renderer::Map::PageGeometry.compute_bbox(segment_coords, segment_waypoints, area,
-                                                        pad_fraction: BBOX_PAD_FRACTION)
+        bbox, segment_waypoints = Renderer::Map::PageGeometry.page_bbox(segment_coords, all_waypoints, area)
 
         tile_result = fetch_basemap(bbox, area)
 
@@ -151,12 +141,19 @@ module Renderer
         draw_basemap_image(pdf, tile_result, area)
         @coverage_overlay.draw(pdf, tile_result, area, bbox)
         draw_route(pdf, all_coordinates, draw_range, tile_result, area)
+        draw_basemap_labels(pdf, tile_result, area)
 
         main_route_points = all_coordinates[draw_range].map do |lon, lat, *|
           Renderer::Map::PageGeometry.to_page_point(tile_result, area, lon, lat)
         end
 
-        inset_plan = @inset_renderer.plan(tile_result, area, segment_waypoints, main_route_points)
+        stop_points = segment_waypoints.map do |wp|
+          Renderer::Map::PageGeometry.to_page_point(tile_result, area, wp.lonlat.x, wp.lonlat.y)
+        end
+        title_box = plan_title_box(pdf, area, main_route_points + stop_points, part_number, total_parts)
+
+        inset_plan = @inset_renderer.plan(tile_result, area, segment_waypoints, main_route_points,
+                                          title_rect: title_box.rect)
         covered = @inset_renderer.covered_waypoints(inset_plan, segment_waypoints)
         main_display_waypoints = segment_waypoints - covered
 
@@ -164,9 +161,10 @@ module Renderer
         draw_inset_coverage_boxes(pdf, inset_plan, tile_result, area)
         @inset_renderer.draw_planned(pdf, inset_plan, segment_waypoints, all_coordinates)
 
-        draw_title_band(pdf, area, part_number, total_parts)
+        draw_title_box(pdf, title_box)
         draw_scale_bar(pdf, bbox, area)
         draw_north_arrow(pdf, area)
+        draw_attribution(pdf, area, tile_result.attribution)
       end
 
       def safe_coordinates

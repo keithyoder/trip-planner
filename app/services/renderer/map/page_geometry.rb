@@ -9,6 +9,8 @@ module Renderer
     # arguments, called as Renderer::Map::PageGeometry.method_name(...).
     module PageGeometry
       KM_PER_DEG_LAT = 110.574
+      # Margin left around the route on a map page, as a share of its extent.
+      PAGE_PAD_FRACTION = 0.10
 
       module_function
 
@@ -108,6 +110,18 @@ module Renderer
       def within_bbox?(waypoint, bbox)
         waypoint.lonlat.x.between?(bbox[:lon_min], bbox[:lon_max]) &&
           waypoint.lonlat.y.between?(bbox[:lat_min], bbox[:lat_max])
+      end
+
+      # The area a map page shows: the route with a margin, widened to take in
+      # any stop set a little back from the road.
+      #
+      # @return [Array(Hash, Array)] the bbox, and the stops that are on the page
+      def page_bbox(coordinates, waypoints, area)
+        # First from the route alone, to decide which stops are in play.
+        route_only = compute_bbox(coordinates, [], area, pad_fraction: PAGE_PAD_FRACTION)
+        on_page = waypoints.select { |waypoint| within_bbox?(waypoint, route_only) }
+
+        [compute_bbox(coordinates, on_page, area, pad_fraction: PAGE_PAD_FRACTION), on_page]
       end
 
       def compute_bbox(coordinates, waypoints, area, pad_fraction:)

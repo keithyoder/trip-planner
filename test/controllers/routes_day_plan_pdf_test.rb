@@ -32,6 +32,8 @@ class RoutesDayPlanPdfTest < ActionDispatch::IntegrationTest
     # CI has no .env, and no real key is ever needed here.
     @api_key = ENV.fetch('STADIA_MAPS_API_KEY', nil)
     ENV['STADIA_MAPS_API_KEY'] = 'test-key'
+    # A local .env may point at the map server; these tests cover Stadia tiles.
+    @map_server = ENV.delete('MAP_SERVER_URL')
   end
 
   teardown do
@@ -40,6 +42,7 @@ class RoutesDayPlanPdfTest < ActionDispatch::IntegrationTest
     Renderer::Map::TileMosaicFetcher.send(:define_method, :tile_cache_path, @tile_cache_path)
     Renderer::Map::TileMosaicFetcher.send(:private, :tile_cache_path)
     ENV['STADIA_MAPS_API_KEY'] = @api_key
+    ENV['MAP_SERVER_URL'] = @map_server
   end
 
   test 'downloads the day as a PDF without calling any external service' do
@@ -115,8 +118,9 @@ class RoutesDayPlanPdfTest < ActionDispatch::IntegrationTest
       west, north = mercator.lonlat_to_pixel(@lon_min, @lat_max)
       east, south = mercator.lonlat_to_pixel(@lon_max, @lat_min)
       Renderer::Map::TileMosaicFetcher::Result.new(
-        image_path: TILE, pixel_width: east - west, pixel_height: south - north,
-        mercator: mercator, crop_origin: [west, north]
+        image_path: TILE, labels_path: nil, pixel_width: east - west, pixel_height: south - north,
+        mercator: mercator, crop_origin: [west, north], attribution: Renderer::Map::TileMosaicFetcher::ATTRIBUTION,
+        route_style: :faint
       )
     end
   end

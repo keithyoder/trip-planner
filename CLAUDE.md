@@ -32,7 +32,7 @@ bin/rails stimulus:manifest:update   # after adding a Stimulus controller
 
 - **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation: `/openelevationservice/v0/line`
 - **Google Maps Directions** for transit legs (`ENV['GOOGLE_MAPS_API_KEY']`)
-- **Stadia Maps** (`osm_bright`) for web tiles. **Print/PDF maps use OSM standard tiles** because they show highway shields
+- **Stadia Maps** (`osm_bright`) for web tiles. Print/PDF maps use our own map server when `MAP_SERVER_URL` is set, otherwise Stadia tiles (see Printed maps)
 - Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open Exchange Rates
 - Exchange rates are cached in `storage/exchange_rates.json` (the free API quota is limited). Boot only calls the API when that file is missing; `bin/rails exchange_rates:refresh` updates it, then restart the app to load it
 - Secrets live in `.env` / `.env.production` (dotenv). Never commit them
@@ -63,6 +63,17 @@ Front end: Stimulus controllers, with Leaflet logic kept in a `MapManager` class
 
 - RabbitMQ messages can arrive **hours late**. `MAX_PROCESSING_DELAY = 2.minutes` discards stale messages so altitude isn't computed against an old P0. Keep that guard.
 - Barometric calibration: the primary calibration only happens while the car is stationary. A moving-window fallback kicks in after 1+ hour of staleness and uses the last 150 rows **ordered by `timestamp`**. Moving-window GPS calibration can look precise and still be systematically wrong because terrain biases the average. Treat it only as a fallback.
+
+### Printed maps
+
+`ops/map-render/` runs our own renderer on the server: Protomaps OpenStreetMap data drawn by TileServer GL in Docker (container `map-render`), listening on `127.0.0.1:8080` only. `Renderer::Map::TileServerFetcher` uses it when `MAP_SERVER_URL` is set (`http://localhost:8080` on the server; from a laptop, open an SSH tunnel to it).
+
+- Each map is two images of the same view: `atlas-base` (ground and roads) and `atlas-labels` (names and road numbers, see-through), so the route is drawn between them.
+- The look is all in `make-style.mjs`. `make-overlay.mjs` builds a second tile layer from closer zooms, because the stock data leaves secondary roads, villages, most highway numbers and municipio borders off whole-day maps.
+- To update: `bin/rails map_render:routes` writes `routes.geojson` (places on the routes are named first) and `region.geojson` (the area to download). Copy those and the three scripts to `~/map-render/` on the server and run `bash ~/map-render/setup.sh`. `DRY_RUN=1` reports the download size only. The task rewrites `region.geojson` only when a route's page leaves it (25 km of slack), and the server downloads again only when that file changes (about 3 GB). Delete `data/area.txt` on the server for fresher data, or the local `region.geojson` to shrink the area to the current routes.
+- The task reads whichever database Rails is connected to, and prints which one. The local copy of the routes can be far behind production.
+- A route that leaves the downloaded area renders blank there, without an error.
+- Printed maps must keep the OpenStreetMap credit.
 
 ### Authentication
 

@@ -13,10 +13,18 @@ module Renderer
     module DrawingPrimitives
       include Renderer::WaypointIconography
 
-      ROUTE_BAND_COLOR = '3050C0'
-      ROUTE_BAND_WIDTH = 2.5
-      ROUTE_BAND_OPACITY = 0.30
-      ROUTE_LINE_WIDTH = 0.8
+      RouteStyle = Struct.new(:band_color, :band_width, :band_opacity, :line_width, :band_in_insets,
+                              keyword_init: true)
+      ROUTE_STYLES = {
+        # For Stadia's pale map. Insets get the thin line only, so their
+        # streets stay clear.
+        faint: RouteStyle.new(band_color: '3050C0', band_width: 2.5, band_opacity: 0.30, line_width: 0.8,
+                              band_in_insets: false),
+        # For our atlas map, where the route would get lost among red and
+        # orange roads.
+        highlighter: RouteStyle.new(band_color: '1FA64A', band_width: 8.0, band_opacity: 0.45, line_width: 1.4,
+                                    band_in_insets: true)
+      }.freeze
       ROUTE_LINE_OPACITY = 0.85
       WAYPOINT_ICON_RADIUS = 6.0
       WAYPOINT_ICON_SIZE = 7
@@ -40,9 +48,16 @@ module Renderer
       WAYPOINT_OFFSET_ANGLE_STEP_DEG = 30
       WAYPOINT_OFFSET_MAX_ATTEMPTS = 3
 
-      # Raises TileMosaicFetcher::FetchError: a day plan without its basemap
-      # must not look like a finished one.
+      # Our own map server when MAP_SERVER_URL is set, otherwise Stadia tiles.
+      # Raises TileMosaicFetcher::FetchError either way: a day plan without its
+      # basemap must not look like a finished one.
       def fetch_basemap(bbox, area, zoom: nil)
+        server = ENV['MAP_SERVER_URL'].presence
+        if server
+          return Renderer::Map::TileServerFetcher.new(base_url: server, width_pt: area.width,
+                                                      height_pt: area.height, **bbox).fetch
+        end
+
         target_width_px = (area.width / 72.0 * TARGET_DPI).round
         target_height_px = (area.height / 72.0 * TARGET_DPI).round
 
@@ -58,6 +73,14 @@ module Renderer
         pdf.image(tile_result.image_path, at: [area.left, area.top], width: area.width, height: area.height)
       end
 
+      # Drawn after the route, so that the route doesn't hide any names. Stadia
+      # tiles come with their names already in the basemap.
+      def draw_basemap_labels(pdf, tile_result, area)
+        return unless tile_result.labels_path
+
+        pdf.image(tile_result.labels_path, at: [area.left, area.top], width: area.width, height: area.height)
+      end
+
       def draw_route(pdf, all_coordinates, draw_range, tile_result, area)
         band_points = all_coordinates[draw_range].map do |lon, lat, *|
           Renderer::Map::PageGeometry.to_page_point(tile_result, area, lon, lat)
@@ -70,14 +93,46 @@ module Renderer
         # solid centerline (surface-color-coded, see
         # draw_surface_coded_centerline) drawn on top for clear at-a-glance
         # tracing.
-        pdf.transparent(ROUTE_BAND_OPACITY) do
-          stroke_path(pdf, band_points, color: ROUTE_BAND_COLOR, width: ROUTE_BAND_WIDTH)
-        end
-
+        draw_route_band(pdf, band_points, route_style(tile_result))
         draw_surface_coded_centerline(pdf, all_coordinates, draw_range, tile_result, area)
 
         pdf.stroke_color('000000')
         pdf.line_width(1)
+      end
+
+      def draw_inset_route(pdf, all_coordinates, draw_range, tile_result, area)
+        if route_style(tile_result).band_in_insets
+          draw_route(pdf, all_coordinates, draw_range, tile_result, area)
+        else
+          draw_surface_coded_centerline(pdf, all_coordinates, draw_range, tile_result, area)
+        end
+      end
+
+      # Keeps whatever the block draws inside the area: a route that leaves a
+      # close-up box and comes back would otherwise be drawn across the page.
+      def clip_to(pdf, area)
+        x = pdf.bounds.absolute_left + area.left
+        y = pdf.bounds.absolute_bottom + area.top - area.height
+
+        pdf.save_graphics_state do
+          # Prawn has no clipping method: this is the PDF "clip to rectangle".
+          pdf.add_content(format('%<x>.3f %<y>.3f %<w>.3f %<h>.3f re W n', x: x, y: y, w: area.width, h: area.height))
+          yield
+        end
+      end
+
+      def route_style(tile_result)
+        ROUTE_STYLES.fetch(tile_result.route_style)
+      end
+
+      # Round joins, so a wide band doesn't grow spikes at sharp bends.
+      def draw_route_band(pdf, points, style)
+        pdf.save_graphics_state do
+          pdf.join_style = :round
+          pdf.transparent(style.band_opacity) do
+            stroke_path(pdf, points, color: style.band_color, width: style.band_width)
+          end
+        end
       end
 
       # Draws the route's thin centerline in segments colored by road
@@ -88,13 +143,14 @@ module Renderer
       # no surface data at all.
       def draw_surface_coded_centerline(pdf, all_coordinates, draw_range, tile_result, area)
         segments = surface_segments
+        line_width = route_style(tile_result).line_width
 
         if segments.blank?
           points = all_coordinates[draw_range].map do |lon, lat, *|
             Renderer::Map::PageGeometry.to_page_point(tile_result, area, lon, lat)
           end
           pdf.transparent(ROUTE_LINE_OPACITY) do
-            stroke_path(pdf, points, color: Renderer::SurfaceStyling::DEFAULT_SURFACE_COLOR, width: ROUTE_LINE_WIDTH)
+            stroke_path(pdf, points, color: Renderer::SurfaceStyling::DEFAULT_SURFACE_COLOR, width: line_width)
           end
           return
         end
@@ -109,7 +165,7 @@ module Renderer
           next if seg_points.size < 2
 
           pdf.transparent(ROUTE_LINE_OPACITY) do
-            stroke_path(pdf, seg_points, color: seg[:color], width: ROUTE_LINE_WIDTH)
+            stroke_path(pdf, seg_points, color: seg[:color], width: line_width)
           end
         end
       end
