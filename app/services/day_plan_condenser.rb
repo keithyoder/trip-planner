@@ -38,23 +38,30 @@ class DayPlanCondenser
   API_URL    = URI('https://api.anthropic.com/v1/messages').freeze
 
   DEFAULT_TARGET_WORDS = 500
-  MAX_TOOL_ITERATIONS  = 10
+  MAX_API_CALLS        = 10
   UNDER_TARGET_CUSHION = 30
   OPEN_TIMEOUT         = 15
   READ_TIMEOUT         = 180
 
+  # Takes the sections separately so the tool counts exactly as the final check
+  # does. Counting one concatenated string can come out lower, since words merge
+  # wherever two sections are joined without a space.
   WORD_COUNT_TOOL = {
     name: 'count_words',
-    description: 'Precisely counts the words in a piece of text. Call this with your full ' \
-                 'combined draft (all sections concatenated together) to verify the total word ' \
-                 'count against the target before finalizing your answer. Do not estimate — ' \
-                 'always check with this tool before submitting.',
+    description: 'Precisely counts the words in a draft, per section and in total. Call this ' \
+                 'with the draft of every section to verify the total word count against the ' \
+                 'target before finalizing your answer. Do not estimate — always check with ' \
+                 'this tool before submitting.',
     input_schema: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: 'The full combined draft text to count.' }
+        sections: {
+          type: 'object',
+          description: 'The draft text of every section, keyed by section identifier.',
+          additionalProperties: { type: 'string' }
+        }
       },
-      required: ['text']
+      required: ['sections']
     }
   }.freeze
 
@@ -112,12 +119,7 @@ class DayPlanCondenser
 
     condensed = call_api(sections, original_words)
 
-    final_words = condensed.values.sum { |text| word_count(text) }
-    if final_words > @target_words
-      raise CondensationError,
-            "Model returned #{final_words} words, over the #{@target_words}-word ceiling — " \
-            'refusing to save. Nothing was written to any waypoint.'
-    end
+    final_words = total_words(condensed)
 
     save(sections, condensed)
 
@@ -167,6 +169,11 @@ class DayPlanCondenser
 
   def word_count(text)
     text.to_s.split(/\s+/).count(&:present?)
+  end
+
+  # @param texts [Hash] section key => text
+  def total_words(texts)
+    texts.values.sum { |text| word_count(text) }
   end
 
   def build_prompt(sections, original_words)
@@ -242,49 +249,72 @@ class DayPlanCondenser
     PROMPT
   end
 
-  # Runs the tool-use conversation loop: Claude drafts, calls count_words on its
-  # combined draft to check the real total, revises if needed, and repeats up to
-  # MAX_TOOL_ITERATIONS times before finalizing with a JSON-only response.
+  # Runs the tool-use conversation loop: Claude drafts, calls count_words on the
+  # draft to check the real total, revises if needed, and finalizes with a
+  # JSON-only response. A final answer still over the ceiling is sent back with
+  # its real count, since the model can edit after its last check. Gives up
+  # after MAX_API_CALLS.
+  #
+  # @return [Hash{String => String}] condensed text by section key, within the target
   def call_api(sections, original_words)
     messages = [{ role: 'user', content: build_prompt(sections, original_words) }]
+    words    = nil
 
-    MAX_TOOL_ITERATIONS.times do |i|
-      Rails.logger.info("[DayPlanCondenser] Route ##{@route.id}: API call #{i + 1}/#{MAX_TOOL_ITERATIONS}...")
+    MAX_API_CALLS.times do |i|
+      Rails.logger.info("[DayPlanCondenser] Route ##{@route.id}: API call #{i + 1}/#{MAX_API_CALLS}...")
 
-      response = post_messages(messages)
-      content  = response.fetch(:content)
+      content = post_messages(messages).fetch(:content)
+      messages << { role: 'assistant', content: content }
 
       tool_uses = content.select { |block| block[:type] == 'tool_use' }
 
-      if tool_uses.empty?
-        text = content.find { |block| block[:type] == 'text' }&.dig(:text)
-        raise CondensationError, 'Empty response from Anthropic API' if text.blank?
-
-        Rails.logger.info("[DayPlanCondenser] Route ##{@route.id}: got final answer, no more tool calls")
-        return parse_response(text, sections)
+      if tool_uses.any?
+        messages << { role: 'user', content: tool_uses.map { |tu| build_tool_result(tu) } }
+        next
       end
 
-      tool_uses.each do |tu|
-        Rails.logger.info(
-          "[DayPlanCondenser] Route ##{@route.id}: model called count_words " \
-          "(#{word_count(tu.dig(:input, :text))} words in draft)"
-        )
-      end
+      text = content.find { |block| block[:type] == 'text' }&.dig(:text)
+      raise CondensationError, 'Empty response from Anthropic API' if text.blank?
 
-      messages << { role: 'assistant', content: content }
-      messages << { role: 'user', content: tool_uses.map { |tu| build_tool_result(tu) } }
+      result = parse_response(text, sections)
+      words  = total_words(result)
+      return result if words <= @target_words
+
+      Rails.logger.info(
+        "[DayPlanCondenser] Route ##{@route.id}: answer has #{words} words, " \
+        "over the #{@target_words}-word ceiling — asking for a further cut"
+      )
+      messages << { role: 'user', content: over_ceiling_message(words) }
     end
 
     raise CondensationError,
-          "Exceeded #{MAX_TOOL_ITERATIONS} tool-use iterations without a final answer"
+          "No answer within the #{@target_words}-word ceiling after #{MAX_API_CALLS} API calls " \
+          "(last answer: #{words ? "#{words} words" : 'none'}). Nothing was written to any waypoint."
+  end
+
+  def over_ceiling_message(words)
+    "That answer has #{words} words, #{words - @target_words} over the #{@target_words}-word " \
+      'ceiling. Cut further, check the new draft with count_words, then reply again with ' \
+      'ONLY the JSON object containing every section.'
   end
 
   def build_tool_result(tool_use_block)
-    count = word_count(tool_use_block.dig(:input, :text))
+    drafts = tool_use_block.dig(:input, :sections)
+    unless drafts.is_a?(Hash)
+      raise CondensationError, "count_words called without a sections object: #{tool_use_block[:input].inspect}"
+    end
+
+    total = total_words(drafts)
+    Rails.logger.info(
+      "[DayPlanCondenser] Route ##{@route.id}: model called count_words (#{total} words in draft)"
+    )
+
+    breakdown = drafts.map { |key, text| "section #{key}: #{word_count(text)}" }.join(', ')
+
     {
       type: 'tool_result',
       tool_use_id: tool_use_block.fetch(:id),
-      content: "Word count: #{count}"
+      content: "Total: #{total} words (#{breakdown})"
     }
   end
 
@@ -326,7 +356,8 @@ class DayPlanCondenser
     missing = expected_keys - result.keys
     raise CondensationError, "Response missing expected section keys: #{missing.inspect}" unless missing.empty?
 
-    result
+    # Only the requested sections count toward the ceiling or get saved.
+    result.slice(*expected_keys)
   rescue JSON::ParserError => e
     raise CondensationError, "Failed to parse API response as JSON: #{e.message}"
   end

@@ -5,14 +5,22 @@ module Renderer
   module Map
     # Title box, scale bar, north arrow and map credit -- the small chrome
     # drawn once per full map page. Mixed into Renderer::Map::Pdf only (an
-    # inset never gets its own title/scale/compass). Includers must define
-    # @route and @locale (used by plan_title_box).
+    # inset never gets its own title/scale/compass). The title box also holds the
+    # key to the route band's colours. Includers must define @route, @locale and
+    # @signal_stretches (used by plan_title_box).
     module Decorations
-      TitleBox = Struct.new(:title, :date, :rect, keyword_init: true)
+      TitleBox = Struct.new(:title, :date, :legend, :rect, keyword_init: true)
+      LegendEntry = Struct.new(:status, :label, :width, keyword_init: true)
 
       TITLE_SIZE = 15
       DATE_SIZE = 10
       TITLE_PADDING = 10
+      LEGEND_SIZE = 7
+      LEGEND_HEIGHT = 12
+      LEGEND_SWATCH_WIDTH = 14.0
+      LEGEND_SWATCH_THICKNESS = 5.0
+      LEGEND_SWATCH_GAP = 3.0
+      LEGEND_ENTRY_GAP = 10.0
 
       # Sizes the title box to its text and picks where it goes, before anything
       # is drawn, so that the close-up boxes can stay clear of it.
@@ -22,12 +30,33 @@ module Renderer
         day = @route.route_sequence&.date
         date = day && I18n.l(day, format: :day_plan, locale: @locale)
 
-        text_width = [pdf.width_of(title, size: TITLE_SIZE, style: :bold),
-                      date ? pdf.width_of(date, size: DATE_SIZE) : 0].max
-        width = [text_width + (2 * TITLE_PADDING), area.width * 0.6].min
-        rect = Renderer::Map::TitlePlacement.choose(area, width, date ? 40 : 28, avoid_points)
+        legend = legend_entries(pdf)
 
-        TitleBox.new(title: title, date: date, rect: rect)
+        text_width = [pdf.width_of(title, size: TITLE_SIZE, style: :bold),
+                      date ? pdf.width_of(date, size: DATE_SIZE) : 0,
+                      legend_width(legend)].max
+        width = [text_width + (2 * TITLE_PADDING), area.width * 0.6].min
+        height = (date ? 40 : 28) + (legend.any? ? LEGEND_HEIGHT : 0)
+        rect = Renderer::Map::TitlePlacement.choose(area, width, height, avoid_points)
+
+        TitleBox.new(title: title, date: date, legend: legend, rect: rect)
+      end
+
+      # Only the colours that appear on this route, best first.
+      def legend_entries(pdf)
+        present = @signal_stretches.map(&:status)
+
+        (Renderer::Map::DrawingPrimitives::SIGNAL_PAINTS.keys & present).map do |status|
+          label = I18n.t("day_plan.signal.#{status}", locale: @locale)
+          width = LEGEND_SWATCH_WIDTH + LEGEND_SWATCH_GAP + pdf.width_of(label, size: LEGEND_SIZE)
+          LegendEntry.new(status: status, label: label, width: width)
+        end
+      end
+
+      def legend_width(entries)
+        return 0 if entries.empty?
+
+        entries.sum(&:width) + (LEGEND_ENTRY_GAP * (entries.size - 1))
       end
 
       def draw_title_box(pdf, box)
@@ -47,12 +76,30 @@ module Renderer
         pdf.text_box(box.title, at: [left + 4, top - 6], width: width - 8, height: 20, size: TITLE_SIZE,
                                 style: :bold, align: :center, overflow: :shrink_to_fit)
 
-        return unless box.date
+        if box.date
+          pdf.fill_color('555555')
+          pdf.text_box(box.date, at: [left + 4, top - 25], width: width - 8, height: 13, size: DATE_SIZE,
+                                 align: :center, overflow: :shrink_to_fit)
+          pdf.fill_color('000000')
+        end
 
-        pdf.fill_color('555555')
-        pdf.text_box(box.date, at: [left + 4, top - 25], width: width - 8, height: 13, size: DATE_SIZE,
-                               align: :center, overflow: :shrink_to_fit)
-        pdf.fill_color('000000')
+        draw_legend(pdf, box.legend, (left + right) / 2.0, bottom + 7)
+      end
+
+      # One centred row of swatches and labels, in the colours of the route band.
+      def draw_legend(pdf, entries, center_x, y)
+        x = center_x - (legend_width(entries) / 2.0)
+
+        entries.each do |entry|
+          paint = Renderer::Map::DrawingPrimitives::SIGNAL_PAINTS.fetch(entry.status)
+          pdf.fill_color(paint.color)
+          pdf.transparent(paint.opacity) do
+            pdf.fill_rectangle([x, y + (LEGEND_SWATCH_THICKNESS / 2)], LEGEND_SWATCH_WIDTH, LEGEND_SWATCH_THICKNESS)
+          end
+          pdf.fill_color('000000')
+          pdf.draw_text(entry.label, at: [x + LEGEND_SWATCH_WIDTH + LEGEND_SWATCH_GAP, y - 2.5], size: LEGEND_SIZE)
+          x += entry.width + LEGEND_ENTRY_GAP
+        end
       end
 
       def draw_scale_bar(pdf, bbox, area)

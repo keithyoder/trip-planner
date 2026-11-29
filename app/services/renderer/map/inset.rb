@@ -69,7 +69,7 @@ module Renderer
       INSET_MIN_CLUSTER_SIZE = 2
       # Boxes in the top corners start below this, clear of a title box or the
       # north arrow.
-      TOP_RESERVED_HEIGHT = 46.0
+      TOP_RESERVED_HEIGHT = 58.0
       NORTH_ARROW_RESERVED_WIDTH = 30.0
       NORTH_ARROW_RESERVED_HEIGHT = 40.0
       SCALE_BAR_RESERVED_WIDTH_FRACTION = 0.40
@@ -83,8 +83,9 @@ module Renderer
 
       Plan = Struct.new(:cluster_waypoints, :corner, :rect, :bbox, keyword_init: true)
 
-      def initialize(route)
+      def initialize(route, signal_stretches)
         @route = route
+        @signal_stretches = signal_stretches
       end
 
       # Determines which waypoint clusters need an inset and where each
