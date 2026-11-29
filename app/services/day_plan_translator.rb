@@ -230,6 +230,11 @@ class DayPlanTranslator
     parse_languages(content, target_locales).to_h do |locale, body|
       [locale, parse_sections(body, locale, waypoint_ids)]
     end
+  rescue TranslationError
+    # The error only names what is missing; the reply shows why, and it is gone
+    # once this raises.
+    Rails.logger.error("[DayPlanTranslator] Route ##{@route.id}: rejected reply:\n#{content}") if content
+    raise
   end
 
   # @return [Hash{String => String}] each language's block keyed by locale
