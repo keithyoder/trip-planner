@@ -2,30 +2,38 @@
 
 # app/services/day_plan_translator.rb
 #
-# Translates the notes on a single Waypoint into the other two locales.
+# Translates a Route's day plan (the notes on all its waypoints) into the other
+# two locales, in a single Anthropic API call.
+#
+# The whole day goes in one call because it is read as one text: terms and
+# phrasing stay consistent between stops, and the length ceiling (one printed
+# page) applies to the day, so a tight section can borrow words from a looser
+# one. Each waypoint's notes are sent under a marker line that the model has to
+# repeat, which is how the reply is split back into waypoints.
 #
 # Takes an explicit source locale so re-running always overwrites the
 # translations rather than skipping waypoints that already have all three
-# locales populated.
+# locales populated. Waypoints with no notes for the source locale are left out.
+# Nothing is saved unless every section comes back in every target locale.
 #
-# Reads waypoint.notes, translates from the given source locale into the
-# other two via the Anthropic API, and saves the result back to the waypoint.
-#
-# Waypoints with no notes for the given source locale are skipped.
+# Consecutive routes share their boundary waypoint, so its notes are translated
+# with both days and the later run wins.
 #
 # == Usage
 #
-#   DayPlanTranslator.new(waypoint, source_locale: :en).translate
-#   DayPlanTranslator.new(waypoint, source_locale: :es).translate
+#   DayPlanTranslator.new(route, source_locale: :en).translate
+#   DayPlanTranslator.new(route, source_locale: :es).translate
 #
 # == Console
 #
-#   DayPlanTranslator.new(Waypoint.find(42), source_locale: :en).translate
+#   DayPlanTranslator.new(Route.find(2), source_locale: :en).translate
 #
 class DayPlanTranslator
   MODEL      = 'claude-haiku-4-5-20251001'
   MAX_TOKENS = 8192
   API_URL    = URI('https://api.anthropic.com/v1/messages').freeze
+  # A whole day in two languages can outlast Net::HTTP's 60-second default.
+  READ_TIMEOUT = 180
 
   LOCALES = %w[en es pt].freeze
 
@@ -35,13 +43,24 @@ class DayPlanTranslator
     'pt' => 'Portuguese (Brazilian)'
   }.freeze
 
+  # The prompt asks for "=== Language ===" lines without fixing which language
+  # the name is written in, so accept each one in all three.
+  HEADER_NAMES = {
+    'en' => %w[english inglés inglês],
+    'es' => %w[español spanish espanhol],
+    'pt' => %w[português portuguese portugués]
+  }.freeze
+
+  LANGUAGE_HEADER = /^===[ \t]*(.+?)[ \t]*===[ \t]*$/
+  SECTION_MARKER  = /^---[ \t]*SECTION[ \t]+(\d+)[ \t]*---[ \t]*$/
+
   class TranslationError < StandardError; end
   class InvalidLocaleError < StandardError; end
 
-  # @param waypoint [Waypoint]
+  # @param route [Route]
   # @param source_locale [String, Symbol] the locale to translate from ('en', 'es', or 'pt')
-  def initialize(waypoint, source_locale: :en)
-    @waypoint      = waypoint
+  def initialize(route, source_locale: :en)
+    @route         = route
     @source_locale = source_locale.to_s
 
     return if LOCALES.include?(@source_locale)
@@ -49,156 +68,129 @@ class DayPlanTranslator
     raise InvalidLocaleError, "Invalid source locale '#{@source_locale}'. Must be one of: #{LOCALES.join(', ')}"
   end
 
-  # Translates from the source locale into the other two and saves them back to the waypoint.
+  # Translates from the source locale into the other two and saves them back to the waypoints.
   # Always overwrites the target locales even if they already have content.
   #
-  # @return [Boolean] true if translations were saved, false if source notes are blank
+  # @return [Boolean] true if translations were saved, false if no waypoint has source notes
   # @raise [TranslationError] if the API call fails or returns an unexpected response
   def translate
-    notes       = @waypoint.notes || {}
-    source_text = notes[@source_locale].presence
+    waypoints = @route.waypoints.select { |wp| wp.notes&.dig(@source_locale).present? }
 
-    if source_text.blank?
-      Rails.logger.info(
-        "[DayPlanTranslator] Waypoint ##{@waypoint.id} (#{@waypoint.name}): " \
-        "skipped — no #{@source_locale} notes"
-      )
+    if waypoints.empty?
+      Rails.logger.info("[DayPlanTranslator] Route ##{@route.id}: skipped — no #{@source_locale} notes")
       return false
     end
 
     target_locales = LOCALES - [@source_locale]
 
     Rails.logger.info(
-      "[DayPlanTranslator] Waypoint ##{@waypoint.id} (#{@waypoint.name}): " \
-      "translating from #{@source_locale} into #{target_locales.join(', ')}"
+      "[DayPlanTranslator] Route ##{@route.id}: translating #{waypoints.size} sections " \
+      "from #{@source_locale} into #{target_locales.join(', ')}"
     )
 
-    translations = call_api(source_text, target_locales)
-
-    @waypoint.update!(notes: notes.merge(translations))
+    save(waypoints, call_api(waypoints, target_locales))
 
     true
   end
 
   private
 
-  def build_prompt(source_text, target_locales)
-    target_descriptions = target_locales.map { |l| "\"#{l}\" (#{LANGUAGE_NAMES[l]})" }.join(' and ')
+  def build_prompt(waypoints, target_locales)
+    target_descriptions = target_locales.map { |l| LANGUAGE_NAMES[l] }.join(' and ')
     source_language     = LANGUAGE_NAMES[@source_locale]
+    source_text         = waypoints.map do |wp|
+      "--- SECTION #{wp.id} ---\n#{wp.notes[@source_locale].strip}"
+    end.join("\n\n")
 
     <<~PROMPT
-      You are an editorial travel writer who works across English, Latin American Spanish, and
-      Brazilian Portuguese, specialising in South American road trips. You have deep knowledge
-      of Brazil (Minas Gerais, Estrada Real) and the Andean altiplano (Bolivia, Peru, Lake Titicaca).
+      You are an editorial travel writer who works across English, Latin American Spanish, and Brazilian Portuguese, specialising in South American road trips. You know Brazil well (from Minas Gerais and the Estrada Real to the south), the Andean altiplano (Bolivia, Peru, Lake Titicaca), Argentina, Uruguay and Chile.
 
-      Below is a day plan narrative written in #{source_language}.
-      Produce #{target_descriptions} versions of it.
+      Below is a day plan narrative written in #{source_language}. Produce #{target_descriptions} versions of it.
+
+      ## Output format
+
+      Return only the translations, with no preamble, commentary or notes. Start each translation with a line containing only its language name between triple equals signs (for example, === Español ===), followed by the translated text.
+
+      The source is divided into sections, one per stop, in route order. Each section begins with a marker line such as --- SECTION 123 ---. In every translation, repeat each marker line exactly as written, on its own line and in the same order, followed by that section's text. Do not merge, split, drop or reorder sections, or move content between them.
 
       ## Translation philosophy
 
-      This is not a word-for-word translation. The goal is natural, idiomatic writing that a
-      native speaker would recognise as good prose in their own language. You are re-expressing
-      the content, not converting it mechanically. Where the source uses a construction or
-      phrasing that would sound foreign or stilted when translated directly, find the equivalent
-      that carries the same meaning and tone in the target language.
+      This is not a word-for-word translation. The goal is natural, idiomatic prose that a native speaker would recognise as good writing in their own language. Re-express the content; do not convert it mechanically. Where the source uses a construction that would sound foreign or stilted if translated directly, find the equivalent that carries the same meaning and tone.
 
-      Preserve the facts, the historical detail, and the editorial judgement. Change whatever
-      is needed at the level of phrasing, sentence structure, and idiom to make it read well.
+      Preserve the facts, the historical detail and the editorial judgement. Change phrasing, sentence structure and idiom as needed.
 
-      ## Idioms and set phrases — the most common failure mode
+      ## Idioms and set phrases
 
-      English travel writing uses idioms and metaphorical expressions that do not translate
-      literally. When you encounter one, do not translate the words — translate the idea.
-      Find the construction a native writer would actually use, or rephrase as plain descriptive
-      prose if no clean equivalent exists.
+      English travel writing uses idioms and metaphors that do not translate literally. Translate the idea, not the words. Find the construction a native writer would actually use, or rephrase as plain description if no clean equivalent exists.
 
       Examples of what NOT to do:
 
-      - "on the waterfront" → "na beira da água" is wrong. Use "à beira do rio", "à beira-mar",
-        "no cais", or simply name the place ("no porto", "na orla") depending on context.
-      - "the distance feels both smaller and larger than that" → "a distância se sente ao mesmo
-        tempo menor e maior" is wrong. "Sentir" used this way is an English calque. Rephrase:
-        "a travessia parece mais curta do que é — e ao mesmo tempo mais significativa",
-        or simply cut the observation if it cannot be expressed naturally.
-      - "it feels like..." → never translate as "parece que se sente" or "se sente como".
-        Use "parece", "dá a sensação de", or restructure the sentence entirely.
-      - "worth the time" → "vale a pena" in Portuguese/Spanish, not "merece o tempo".
+      - "on the waterfront" -> "na beira da água" is wrong. Use "à beira do rio", "no cais", "na orla" or the place name, depending on context. In Spanish, use "junto al río", "en la costanera" or similar.
+      - "the distance feels both smaller and larger than that" -> "a distância se sente ao mesmo tempo menor e maior" is wrong; "sentir" used this way is an English calque. Rephrase, or cut the observation if it cannot be expressed naturally.
+      - "it feels like..." -> never "parece que se sente", "se sente como" or "se siente como". Use "parece", "dá a sensação de", "da la impresión de", or restructure.
+      - "worth the time" -> "vale a pena" (pt), "vale la pena" (es). Never "merece o tempo" / "merece el tiempo".
+      - "stretch your legs" -> do not translate literally. Use "esticar as pernas" (pt) or "estirar las piernas" (es) only if the context fits; otherwise state the plain idea ("fazer uma pausa", "hacer una pausa").
 
-      The test: would a native Brazilian or Latin American writer actually write this sentence?
-      If the answer is no, rewrite it until the answer is yes. When in doubt, simpler and more
-      direct is better than an attempt at a clever construction that lands awkwardly.
+      The test: would a native Brazilian or Latin American writer actually write this sentence? If not, rewrite it. When in doubt, simpler and more direct beats a clever construction that lands awkwardly.
 
-      ## Style conventions to preserve exactly
+      ## Style conventions to preserve
 
-      **Place name formatting**: Any place name wrapped in __double underscores__ (e.g. __Diamantina__,
-      __Posto da Palha__) must remain wrapped in __double underscores__ in every translation.
-      Do not remove, replace, or reformat them.
+      **Place names**: Any name wrapped in __double underscores__ must stay wrapped in __double underscores__ in every translation. Keep Portuguese place names in their original form (__São Miguel das Missões__, __Três Passos__). In Spanish, use the established Spanish form only where one is in common use (__río Uruguay__ for __Rio Uruguai__), and keep the underscores either way. Never translate the names of churches, museums, parks or companies unless the source text itself translates them.
 
-      **Prose only**: No bullet points, no numbered lists, no tables. All content is written
-      in flowing paragraphs. Preserve this structure exactly.
+      **Cultural and ecological terms**: Terms such as restinga, arrudear, lajedo and similar local words stay in the original language. Add no gloss unless the source has one.
 
-      **Markdown structure**: Preserve all ## section headers, blank lines between paragraphs,
-      and any bold or italic formatting. Translate header text naturally — use whatever phrasing
-      fits the target language best. "## The Drive" might become "## El Camino" or "## A Estrada",
-      not a literal word-by-word translation.
+      **Prose only**: No bullet points, numbered lists or tables. Keep flowing paragraphs.
 
-      **Tone — editorial, not promotional**: Informed, specific, unhurried. Not enthusiastic or
-      marketing-driven. Do NOT use words like "breathtaking", "stunning", "impresionante" (in that
-      sense), "deslumbrante", "pristine", "incredible", "incrível", or their equivalents.
+      **Markdown structure**: Preserve every markdown header at its original level (if the source uses ####, the translation uses ####), the blank lines between paragraphs, and any bold or italic formatting. Translate header text naturally, not word for word: "The Drive" might become "El camino" or "A estrada".
 
-      **No personal pronouns**: No "I", "we", "our", "the group", "travelers", "visitors",
-      or their equivalents (nosotros, viajeros, visitantes, nós, viajantes, visitantes).
-      Narrate the day directly — what exists, what happens, what there is to see.
+      **Tone**: Editorial, informed, specific, unhurried. Not enthusiastic or promotional. Do not use "breathtaking", "stunning", "pristine", "incredible", "impresionante" (in that sense), "deslumbrante", "incrível" or equivalents.
 
-      **Times as anchors, not schedules**: Use loose, natural phrasing for times. In Spanish,
-      prefer "a media mañana", "bien antes del mediodía", "al caer la tarde". In Portuguese,
-      prefer "pela manhã", "bem antes do meio-dia", "ao fim da tarde". Only use exact clock
-      times when there is a fixed schedule (ferry departure, border crossing, reservation).
+      **No personal pronouns, no reader address**: No "I", "we", "our", "the group", "travellers", "visitors" or equivalents (nosotros, viajeros, visitantes, nós, viajantes). Narrate the day directly. Do not address the reader as tú, usted, você or tu. Where the source gives an instruction ("Check the dam's releases"), use an impersonal form: "convém verificar" (pt), "conviene revisar" (es).
 
-      **Historical context**: Translate historical and cultural detail accurately and in full.
-      Do not compress or omit context paragraphs. Named places, distances, and specific facts
-      must all be preserved.
+      **Times**: Where the source uses loose phrasing ("mid-morning", "early afternoon"), keep it loose. Spanish: "a media mañana", "a primera hora de la tarde", "al caer la tarde". Portuguese: "no meio da manhã", "no início da tarde", "ao fim da tarde". Exact clock times appear only for fixed schedules (ferries, opening hours, shows) and must use the 24-hour clock: Portuguese "8h", "16h", "20h30"; Spanish "8:00", "16:00", "20:30".
 
-      ## Measurements
+      **Numbers and dates**: Use the target-language convention for separators: 17,500 becomes 17.500 and 1,800 becomes 1.800; decimals use a comma. Translate day and month names (Thursday through Monday -> "de quinta a segunda" / "de jueves a lunes"; November through February -> "de novembro a fevereiro" / "de noviembre a febrero"), in lower case.
 
-      Apply these rules to every measurement that appears in the source text:
+      **Measurements**: Spanish and Portuguese use metric only. If the source gives imperial equivalents in parentheses, drop them.
 
-      - **For Spanish and Portuguese translations**: use metric only (km, m, °C).
-        Do not include imperial equivalents.
-      - **For English source text being read as reference only**: the English notes may contain
-        metric with imperial in parentheses — this is correct for English and should be left
-        as-is if English is a target, but stripped of imperial when producing Spanish or Portuguese.
-      - If a measurement appears in the source only in imperial units, convert to metric for
-        Spanish and Portuguese, and express as "X km (Y miles)" or "X m (Y ft)" or "X°C (Y°F)"
-        if English is a target locale.
+      **Historical context**: Translate historical and cultural detail accurately. Do not omit or compress facts. Names, dates, distances and figures must all survive. Add no information that is not in the source.
 
       ## Language register
 
-      - For Spanish: Latin American vocabulary and register, not Castilian. Avoid vosotros.
-      - For Portuguese: Brazilian vocabulary and register, not European. Use você, not tu (unless
-        the source uses a notably informal register). Prefer Brazilian spelling conventions.
-      - In both languages: adapt idioms, connective phrases, and transitions so they feel native,
-        not imported from English sentence structure.
+      - Spanish: Latin American vocabulary and register, not Castilian. No vosotros.
+      - Portuguese: Brazilian vocabulary, register and spelling, not European.
+      - In both: adapt idioms, connectives and transitions so they read as native, not imported from English sentence structure.
 
-      Source text (#{source_language}):
+      ## Length: hard ceiling
+
+      Each translation must NOT exceed the word count of the source, because the day plan has to fit on one page. Spanish and Portuguese naturally run longer than English, so tighten as you write. Aim for 3-5% under the source count to leave a margin.
+
+      The ceiling applies to the total across all sections, not to each one: a section may run longer if others are tighter.
+
+      Tighten through sentence construction, never by cutting facts, names, dates, distances or context:
+
+      - Merge sentences that share a subject or a cause-and-effect link.
+      - Cut secondary clauses that restate something already established.
+      - Drop softening phrases ("cabe destacar que", "vale mencionar", "cabe señalar que") and state the fact directly.
+      - Prefer the shorter of two equally natural synonyms.
+      - Cut adjectives and adverbs that add tone but no information; keep those that carry content.
+      - Use impersonal or participial constructions in place of relative clauses where natural.
+
+      Do not show any counting or revision in the output.
+
+      ## Source text (#{source_language})
+
       #{source_text}
-
-      ## Output instructions
-
-      Return ONLY a valid JSON object whose keys are the target locale codes (#{target_locales.map { |l| "\"#{l}\"" }.join(', ')}).
-      Each value must be the full translated markdown string.
-      Do not include the source language in the response.
-      Do not include any text before or after the JSON object.
-      Do not wrap the JSON in markdown code fences.
-
-      Example structure (if translating into es and pt):
-      {"es": "El Camino\n\n...", "pt": "A Estrada\n\n..."}
     PROMPT
   end
 
-  def call_api(source_text, target_locales)
-    prompt = build_prompt(source_text, target_locales)
+  def call_api(waypoints, target_locales)
+    response = post_message(build_prompt(waypoints, target_locales))
 
+    parse_response(response, target_locales, waypoints.map(&:id))
+  end
+
+  def post_message(prompt)
     request = Net::HTTP::Post.new(API_URL)
     request['Content-Type']      = 'application/json'
     request['x-api-key']         = ENV.fetch('ANTHROPIC_API_KEY')
@@ -212,6 +204,7 @@ class DayPlanTranslator
 
     http = Net::HTTP.new(API_URL.host, API_URL.port)
     http.use_ssl = true
+    http.read_timeout = READ_TIMEOUT
     http.verify_mode = OpenSSL::SSL::VERIFY_NONE if Rails.env.development?
 
     response = http.request(request)
@@ -221,59 +214,87 @@ class DayPlanTranslator
             "Anthropic API returned HTTP #{response.code}: #{response.body.truncate(500)}"
     end
 
-    parse_response(JSON.parse(response.body, symbolize_names: true), target_locales)
+    JSON.parse(response.body, symbolize_names: true)
   end
 
-  def parse_response(response, target_locales)
+  def parse_response(response, target_locales, waypoint_ids)
+    # A reply cut off at max_tokens still has valid headers, so without this
+    # check a truncated translation would be saved as if it were complete.
+    unless response[:stop_reason] == 'end_turn'
+      raise TranslationError, "Incomplete response from Anthropic API (stop_reason: #{response[:stop_reason].inspect})"
+    end
+
     content = response.dig(:content, 0, :text)
     raise TranslationError, 'Empty response from Anthropic API' if content.blank?
 
-    content = sanitize_json(content)
-
-    result = JSON.parse(content)
-
-    missing = target_locales - result.keys
-    raise TranslationError, "Response missing expected locale keys: #{missing.inspect}" unless missing.empty?
-
-    result
-  rescue JSON::ParserError => e
-    raise TranslationError, "Failed to parse API response as JSON: #{e.message}"
+    parse_languages(content, target_locales).to_h do |locale, body|
+      [locale, parse_sections(body, locale, waypoint_ids)]
+    end
   end
 
-  def sanitize_json(content)
-    # Strip markdown fences
-    content = content.gsub(/\A```(?:json)?\n?/, '').gsub(/\n?```\z/, '').strip
+  # @return [Hash{String => String}] each language's block keyed by locale
+  def parse_languages(content, target_locales)
+    preamble, *parts = content.gsub("\r\n", "\n").split(LANGUAGE_HEADER, -1)
 
-    # Remove non-printable ASCII control characters except tab (valid in JSON)
-    # This intentionally excludes \n and \r — we handle those separately below
-    content = content.gsub(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/, '')
-
-    # Escape literal newlines inside JSON string values.
-    # A literal \n or \r inside a JSON string is invalid — it must be \\n / \\r.
-    # We do this by scanning character-by-character through string contexts only.
-    result  = +''
-    in_str  = false
-    escaped = false
-
-    content.each_char do |ch|
-      if escaped
-        result  << ch
-        escaped  = false
-      elsif ch == '\\'
-        result  << ch
-        escaped  = true
-      elsif ch == '"'
-        result  << ch
-        in_str   = !in_str
-      elsif in_str && ch == "\n"
-        result << '\\n'
-      elsif in_str && ch == "\r"
-        result << '\\r'
-      else
-        result << ch
-      end
+    if preamble.present?
+      raise TranslationError, "Unexpected text before the first language header: #{preamble.truncate(200).inspect}"
     end
 
-    result
+    result = parts.each_slice(2).with_object({}) do |(header, body), sections|
+      locale = locale_for_header(header)
+      raise TranslationError, "Duplicate section for locale '#{locale}'" if sections.key?(locale)
+      raise TranslationError, "Empty translation for locale '#{locale}'" if body.blank?
+
+      sections[locale] = body.strip
+    end
+
+    return result if result.keys.sort == target_locales.sort
+
+    raise TranslationError,
+          "Expected sections for #{target_locales.inspect}, got #{result.keys.inspect}"
+  end
+
+  # The ids must match exactly, order included: a lost or renumbered marker would
+  # put one stop's text on another.
+  #
+  # @return [Hash{Integer => String}] translated markdown keyed by waypoint id
+  def parse_sections(body, locale, waypoint_ids)
+    preamble, *parts = body.split(SECTION_MARKER, -1)
+
+    if preamble.present?
+      raise TranslationError,
+            "Unexpected text before the first section of '#{locale}': #{preamble.strip.truncate(200).inspect}"
+    end
+
+    sections = parts.each_slice(2).map { |id, text| [id.to_i, text.strip] }
+    found_ids = sections.map(&:first)
+
+    unless found_ids == waypoint_ids
+      raise TranslationError,
+            "Expected sections #{waypoint_ids.inspect} for '#{locale}', got #{found_ids.inspect}"
+    end
+
+    empty_id, = sections.find { |_, text| text.empty? }
+    raise TranslationError, "Empty section #{empty_id} for '#{locale}'" if empty_id
+
+    sections.to_h
+  end
+
+  def locale_for_header(header)
+    # Drops a regional qualifier, as in "Português (Brasil)"
+    name = header.sub(/\s*\(.*\)\z/, '').downcase
+
+    HEADER_NAMES.find { |_, names| names.include?(name) }&.first ||
+      raise(TranslationError, "Unrecognised language header: #{header.inspect}")
+  end
+
+  # @param translations [Hash{String => Hash{Integer => String}}] locale => waypoint id => text
+  def save(waypoints, translations)
+    Waypoint.transaction do
+      waypoints.each do |wp|
+        translated = translations.transform_values { |sections| sections.fetch(wp.id) }
+        wp.update!(notes: wp.notes.merge(translated))
+      end
+    end
   end
 end
