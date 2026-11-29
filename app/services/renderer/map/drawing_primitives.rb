@@ -24,11 +24,12 @@ module Renderer
         highlighter: RouteStyle.new(band_width: 8.0, line_width: 1.4, band_in_insets: true)
       }.freeze
       # The route band says whether there is mobile signal on that stretch of
-      # road. Purple stands apart from the atlas map's red and orange roads.
+      # road. Pink stands apart from the atlas map's red and orange roads, and is
+      # kept light so that a long gap doesn't dominate the page.
       SignalPaint = Struct.new(:color, :opacity)
       SIGNAL_PAINTS = {
         signal: SignalPaint.new('1FA64A', 0.45),
-        no_signal: SignalPaint.new('8E24AA', 0.65),
+        no_signal: SignalPaint.new('E0388C', 0.40),
         no_data: SignalPaint.new('777777', 0.55)
       }.freeze
       ROUTE_LINE_OPACITY = 0.85
