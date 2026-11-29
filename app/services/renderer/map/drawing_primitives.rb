@@ -9,21 +9,27 @@ module Renderer
     # an identical basemap/route/waypoint stack at a different
     # scale/position without duplicating any of this logic.
     #
-    # Includers must define @route (used by surface_segments).
+    # Includers must define @route (used by surface_segments) and
+    # @signal_stretches (see NetworkCoverage::RouteSignal).
     module DrawingPrimitives
       include Renderer::WaypointIconography
 
-      RouteStyle = Struct.new(:band_color, :band_width, :band_opacity, :line_width, :band_in_insets,
-                              keyword_init: true)
+      RouteStyle = Struct.new(:band_width, :line_width, :band_in_insets, keyword_init: true)
       ROUTE_STYLES = {
         # For Stadia's pale map. Insets get the thin line only, so their
         # streets stay clear.
-        faint: RouteStyle.new(band_color: '3050C0', band_width: 2.5, band_opacity: 0.30, line_width: 0.8,
-                              band_in_insets: false),
+        faint: RouteStyle.new(band_width: 2.5, line_width: 0.8, band_in_insets: false),
         # For our atlas map, where the route would get lost among red and
         # orange roads.
-        highlighter: RouteStyle.new(band_color: '1FA64A', band_width: 8.0, band_opacity: 0.45, line_width: 1.4,
-                                    band_in_insets: true)
+        highlighter: RouteStyle.new(band_width: 8.0, line_width: 1.4, band_in_insets: true)
+      }.freeze
+      # The route band says whether there is mobile signal on that stretch of
+      # road. Purple stands apart from the atlas map's red and orange roads.
+      SignalPaint = Struct.new(:color, :opacity)
+      SIGNAL_PAINTS = {
+        signal: SignalPaint.new('1FA64A', 0.45),
+        no_signal: SignalPaint.new('8E24AA', 0.65),
+        no_data: SignalPaint.new('777777', 0.55)
       }.freeze
       ROUTE_LINE_OPACITY = 0.85
       WAYPOINT_ICON_RADIUS = 6.0
@@ -82,10 +88,7 @@ module Renderer
       end
 
       def draw_route(pdf, all_coordinates, draw_range, tile_result, area)
-        band_points = all_coordinates[draw_range].map do |lon, lat, *|
-          Renderer::Map::PageGeometry.to_page_point(tile_result, area, lon, lat)
-        end
-        return if band_points.size < 2
+        return if all_coordinates[draw_range].size < 2
 
         # Wide, mostly-transparent highlight band as the route's main body --
         # this is what needs to actually be transparent, so basemap labels
@@ -93,7 +96,7 @@ module Renderer
         # solid centerline (surface-color-coded, see
         # draw_surface_coded_centerline) drawn on top for clear at-a-glance
         # tracing.
-        draw_route_band(pdf, band_points, route_style(tile_result))
+        draw_signal_band(pdf, tile_result, area)
         draw_surface_coded_centerline(pdf, all_coordinates, draw_range, tile_result, area)
 
         pdf.stroke_color('000000')
@@ -125,12 +128,27 @@ module Renderer
         ROUTE_STYLES.fetch(tile_result.route_style)
       end
 
+      # The stretches cover the whole route, so they are clipped to the area
+      # rather than cut to the part of the route being drawn.
+      def draw_signal_band(pdf, tile_result, area)
+        width = route_style(tile_result).band_width
+
+        clip_to(pdf, area) do
+          @signal_stretches.each do |stretch|
+            points = stretch.coordinates.map do |lon, lat|
+              Renderer::Map::PageGeometry.to_page_point(tile_result, area, lon, lat)
+            end
+            draw_route_band(pdf, points, SIGNAL_PAINTS.fetch(stretch.status), width)
+          end
+        end
+      end
+
       # Round joins, so a wide band doesn't grow spikes at sharp bends.
-      def draw_route_band(pdf, points, style)
+      def draw_route_band(pdf, points, paint, width)
         pdf.save_graphics_state do
           pdf.join_style = :round
-          pdf.transparent(style.band_opacity) do
-            stroke_path(pdf, points, color: style.band_color, width: style.band_width)
+          pdf.transparent(paint.opacity) do
+            stroke_path(pdf, points, color: paint.color, width: width)
           end
         end
       end

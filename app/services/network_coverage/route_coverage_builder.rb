@@ -6,10 +6,9 @@ module NetworkCoverage
   # if we don't have them yet, and returns an array of buffered coverage
   # geometries (one per country crossed).
   #
-  # Two consumers:
-  #   - Trips::DayMapPdfRenderer, via Renderer::Map::CoverageOverlay, for the
-  #     printed day-plan map (fetches eagerly if coverage data is missing --
-  #     acceptable there since PDF generation is already a background job).
+  # The printed map does not use this: it measures signal along the road itself
+  # (see NetworkCoverage::RouteSignal), reading only the country and layer list
+  # here. Consumer:
   #   - RoutesController#network_coverage, for the live Leaflet overlay on
   #     the route show page (built with fetch_if_missing: false, since a
   #     live HTTP request to a carrier's WMS/ArcGIS endpoint has no place
@@ -23,11 +22,9 @@ module NetworkCoverage
   # itself is also computed against just this route's own line (not the
   # whole trip's track), since that's all a single day's map page needs.
   #
-  # Usage (PDF path, eager fetch):
+  # Usage (eager fetch, from the console):
   #   builder = NetworkCoverage::RouteCoverageBuilder.new
   #   geometry = builder.build_for_route(route) # Array<RGeo geometry>
-  #   Trips::DayMapPdfRenderer.new(route, coverage_geometry: geometry)
-  #     .render_to_pdf.render_file('/tmp/day_map.pdf')
   #
   # Usage (live map path, never fetch):
   #   builder = NetworkCoverage::RouteCoverageBuilder.new(fetch_if_missing: false)

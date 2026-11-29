@@ -119,6 +119,10 @@ es:
     driving_time: "Tiempo de conducción"
     excluding_stops: "sin contar paradas"
     google_maps: "Abrir en Google Maps"
+    signal:
+      no_data: "Sin datos de cobertura"
+      no_signal: "Sin señal"
+      signal: "Señal Claro 4G"
     surfaces: "Tipos de carretera"
     stops: "Paradas"
     arrival_abbr: "Lleg."

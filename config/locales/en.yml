@@ -119,6 +119,10 @@ en:
     driving_time: "Driving time"
     excluding_stops: "excluding stops"
     google_maps: "Open in Google Maps"
+    signal:
+      no_data: "No coverage data"
+      no_signal: "No signal"
+      signal: "Claro 4G signal"
     surfaces: "Road surfaces"
     stops: "Stops"
     arrival_abbr: "Arr"

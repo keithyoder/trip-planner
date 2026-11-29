@@ -6,9 +6,9 @@ module Renderer
     # Renders a single day's route as a full-page atlas-style map: a real,
     # professionally-styled Stadia Maps tile basemap (same "outdoors" style
     # already used by the web app's Leaflet map -- see map_manager.js) with
-    # a vector overlay of the trip's own route, waypoint markers, a coverage
-    # wash, corner insets for crowded waypoint clusters, a scale bar, and a
-    # north arrow.
+    # a vector overlay of the trip's own route (its band coloured by mobile
+    # signal), waypoint markers, corner insets for crowded waypoint clusters, a
+    # scale bar, and a north arrow.
     #
     # This class itself is now just the page lifecycle -- picking
     # orientation, splitting long days across multiple pages, and
@@ -18,7 +18,7 @@ module Renderer
     #   - Renderer::Map::DrawingPrimitives -- basemap/route/waypoint
     #                                          drawing, shared with
     #                                          Renderer::Map::Inset
-    #   - Renderer::Map::CoverageOverlay  -- the cellular coverage wash
+    #   - NetworkCoverage::RouteSignal    -- where along the road there is signal
     #   - Renderer::Map::Inset            -- corner insets for crowded
     #                                          waypoint clusters
     #   - Renderer::Map::Decorations      -- title box, scale bar, north
@@ -80,8 +80,8 @@ module Renderer
         @route = route
         @locale = locale
         @max_span_km = max_span_km
-        @coverage_overlay = Renderer::Map::CoverageOverlay.new(route)
-        @inset_renderer = Renderer::Map::Inset.new(route)
+        @signal_stretches = NetworkCoverage::RouteSignal.new(route).stretches
+        @inset_renderer = Renderer::Map::Inset.new(route, @signal_stretches)
       end
 
       # @return [Prawn::Document] a standalone PDF (one or more pages), for
@@ -139,7 +139,6 @@ module Renderer
         draw_range = Renderer::Map::PageGeometry.extend_range_to_bbox(all_coordinates, range, bbox)
 
         draw_basemap_image(pdf, tile_result, area)
-        @coverage_overlay.draw(pdf, tile_result, area, bbox)
         draw_route(pdf, all_coordinates, draw_range, tile_result, area)
         draw_basemap_labels(pdf, tile_result, area)
 
