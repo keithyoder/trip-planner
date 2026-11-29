@@ -224,6 +224,8 @@ en:
     show:
       route_details: "Route Details"
       back_to_routes: "Back to Routes"
+      day_plan_pdf: "Day plan PDF"
+      day_plan_pdf_failed: "Could not create the day plan PDF: %{error}"
       day: "Day"
       route_name: "Route Name"
       from: "From"

@@ -2,7 +2,7 @@
 
 class RoutesController < ApplicationController # rubocop:disable Metrics/ClassLength
   before_action :set_trip
-  before_action :set_route, only: %i[edit update destroy calculate generate_day_plan]
+  before_action :set_route, only: %i[edit update destroy calculate generate_day_plan day_plan_pdf]
   helper WaypointsHelper
 
   # GET /routes or /routes.json
@@ -103,6 +103,18 @@ class RoutesController < ApplicationController # rubocop:disable Metrics/ClassLe
         )
       end
     end
+  end
+
+  # GET /routes/1/day_plan_pdf
+  # Rendered in the request (there is no job queue here); a long day takes a
+  # while the first time, until its map tiles are cached.
+  def day_plan_pdf
+    pdf = Renderer::DayPlanPdf.new(@route, locale: I18n.locale).render
+
+    send_data pdf, type: 'application/pdf', disposition: 'inline',
+                   filename: "day-plan-#{@route.route_sequence.date.iso8601}-#{I18n.locale}.pdf"
+  rescue Renderer::Map::TileMosaicFetcher::FetchError => e
+    redirect_to trip_route_path(@trip, @route), alert: t('routes.show.day_plan_pdf_failed', error: e.message)
   end
 
   def network_coverage

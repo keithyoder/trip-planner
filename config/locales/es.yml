@@ -224,6 +224,8 @@ es:
     show:
       route_details: "Detalles de la ruta"
       back_to_routes: "Volver a rutas"
+      day_plan_pdf: "PDF del plan del día"
+      day_plan_pdf_failed: "No se pudo crear el PDF del plan del día: %{error}"
       day: "Día"
       route_name: "Nombre de la ruta"
       from: "Desde"
