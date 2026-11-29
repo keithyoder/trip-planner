@@ -46,7 +46,52 @@ class DayPlanCondenserTest < ActiveSupport::TestCase
     assert_equal({ 'en' => 'one two three', 'es' => 'uno dos tres' }, @start.reload.notes)
   end
 
+  test 'sends an answer over the ceiling back with its real count' do
+    sent = []
+    service = scripted_condenser([answer('one two three', 'four five'), answer('one two', 'four five')], sent)
+
+    assert service.condense
+    assert_equal 'one two', @start.reload.notes['en']
+    assert_includes sent.last.last[:content], '5 words, 1 over the 4-word ceiling'
+  end
+
+  test 'counts the words of each section separately' do
+    sent = []
+    drafts = { @start.id.to_s.to_sym => 'one two.', @finish.id.to_s.to_sym => 'four five' }
+    tool_call = [{ type: 'tool_use', id: 'call_1', name: 'count_words', input: { sections: drafts } }]
+
+    scripted_condenser([tool_call, answer('one two', 'four five')], sent).condense
+
+    assert_equal "Total: 4 words (section #{@start.id}: 2, section #{@finish.id}: 2)",
+                 sent.last.last[:content].first[:content]
+  end
+
+  test 'gives up without saving when every answer is over the ceiling' do
+    answers = Array.new(DayPlanCondenser::MAX_API_CALLS) { answer('one two three', 'four five') }
+
+    error = assert_raises(DayPlanCondenser::CondensationError) { scripted_condenser(answers, []).condense }
+
+    assert_match 'last answer: 5 words', error.message
+    assert_equal({ 'en' => 'one two three', 'es' => 'uno dos tres' }, @start.reload.notes)
+  end
+
   private
+
+  # The content blocks of a final reply holding both sections.
+  def answer(start_text, finish_text)
+    [{ type: 'text', text: { @start.id => start_text, @finish.id => finish_text }.to_json }]
+  end
+
+  # A condenser that receives canned API replies in order. `sent` collects the
+  # conversation as it stood at each call.
+  def scripted_condenser(replies, sent)
+    DayPlanCondenser.new(@route, target_words: 4).tap do |service|
+      service.define_singleton_method(:post_messages) do |messages|
+        sent << messages.dup
+        { content: replies.shift }
+      end
+    end
+  end
 
   # A condenser whose API conversation is replaced by a canned result.
   def condenser(target_words:)
