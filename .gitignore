@@ -65,3 +65,7 @@ build-iPhoneSimulator/
 !/app/assets/builds/.keep
 .env*
 **/.DS_Store
+
+# Written by bin/rails map_render:routes, for the map server
+/ops/map-render/routes.geojson
+/ops/map-render/region.geojson

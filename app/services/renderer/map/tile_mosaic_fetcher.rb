@@ -8,28 +8,6 @@ require 'mini_magick'
 
 module Renderer
   module Map
-    # Converts between lon/lat and Web Mercator pixel space at a given zoom
-    # level -- the projection standard XYZ map tiles use. Pixel y increases
-    # *southward* (row 0 = north, matching image row order), which callers
-    # must account for when mapping into a coordinate system where y
-    # increases upward (like Prawn/PDF).
-    class WebMercator
-      TILE_SIZE = 256
-
-      def initialize(zoom)
-        @zoom = zoom
-        @world_size = TILE_SIZE * (2**zoom)
-      end
-
-      # @return [[Float, Float]] pixel x, y in the full world map at this zoom
-      def lonlat_to_pixel(lon, lat)
-        x = (lon + 180.0) / 360.0 * @world_size
-        lat_rad = lat * Math::PI / 180.0
-        y = (1.0 - (Math.log(Math.tan(lat_rad) + (1.0 / Math.cos(lat_rad))) / Math::PI)) / 2.0 * @world_size
-        [x, y]
-      end
-    end
-
     # Fetches and stitches XYZ raster tiles covering a lon/lat bounding box
     # into one cropped image, using the same Stadia Maps "outdoors" style
     # already configured for the web app's Leaflet map (see map_manager.js) --
@@ -56,6 +34,9 @@ module Renderer
       TILE_URL_TEMPLATE = 'https://tiles.stadiamaps.com/tiles/osm_bright/%<z>d/%<x>d/%<y>d.png?api_key=%<key>s'
       TILE_SIZE = 256
       MAX_ZOOM = 18
+      # Printed maps must carry the credit; the tiles don't draw it themselves.
+      ATTRIBUTION = "\u00A9 Stadia Maps \u00A9 OpenMapTiles \u00A9 OpenStreetMap \u00B7 " \
+                    'stadiamaps.com/attribution · openstreetmap.org/copyright'
 
       # Where the final stitched-and-cropped image for each day is written.
       # Deliberately a plain file, not a Tempfile -- a Tempfile's finalizer
@@ -75,7 +56,11 @@ module Renderer
       # fetched from Stadia Maps once.
       TILE_CACHE_DIR = Rails.root.join('tmp', 'stadia_tile_cache')
 
-      Result = Struct.new(:image_path, :pixel_width, :pixel_height, :mercator, :crop_origin, keyword_init: true)
+      # route_style is a key of DrawingPrimitives::ROUTE_STYLES: how loud the
+      # route has to be drawn to stand out on this basemap. labels_path, where
+      # there is one, is a see-through image of the names, to go over the route.
+      Result = Struct.new(:image_path, :labels_path, :pixel_width, :pixel_height, :mercator, :crop_origin,
+                          :attribution, :route_style, keyword_init: true)
 
       class FetchError < StandardError; end
 
@@ -142,7 +127,7 @@ module Renderer
 
         Result.new(
           image_path: final_path, pixel_width: crop_w, pixel_height: crop_h,
-          mercator: mercator, crop_origin: [px_min, py_min]
+          mercator: mercator, crop_origin: [px_min, py_min], attribution: ATTRIBUTION, route_style: :faint
         )
       end
 
