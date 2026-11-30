@@ -12,7 +12,7 @@ module NetworkCoverage
   #   # => [:signal, :no_signal, ...], one fewer than the samples
   class SignalSmoother
     # Road counts as having signal only where at least this share is covered.
-    MIN_COVERED_SHARE = 0.8
+    MIN_COVERED_SHARE = 0.85
     # Length of the surrounding stretch, centred on the piece being judged.
     WINDOW_KM = 1.0
 
@@ -44,7 +44,7 @@ module NetworkCoverage
       # Only a route with no length at all has nothing to take a share of.
       return status if known.zero?
 
-      # The tolerance keeps exactly 80% from failing on rounding.
+      # The tolerance keeps exactly the minimum share from failing on rounding.
       km_around(@covered, middle) / known >= MIN_COVERED_SHARE - 1e-9 ? :signal : :no_signal
     end
 
