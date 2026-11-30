@@ -8,12 +8,11 @@ module Renderer
   # significant_surfaces table): hiking legs and transit (rail/bus) legs,
   # see Routing::MergeService / Routing::GoogleMapsService.
   module SurfaceStyling
+    # Keyed by displayed surface, see Routes::SurfaceProfile::SURFACE_GROUPS.
     SURFACE_COLORS = {
-      water: '2266CC', asphalt: '222222', paved: '222222', concrete: '888888',
-      unpaved: '8B5A2B', gravel: 'A0785A', dirt: '6B4423', ground: '6B4423',
+      water: '2266CC', paved: '222222', dirt: '6B4423', cobblestone: '777777',
       sand: 'D2B48C', unknown: '999999', ice: 'AACCEE', snow: 'AACCEE',
-      grass: '4CAF50', cobblestone: '777777', paving_stones: '777777',
-      hiking: '8B5A2B', rail: '8B0000', bus: '008080'
+      grass: '4CAF50', hiking: '8B5A2B', rail: '8B0000', bus: '008080'
     }.freeze
     DEFAULT_SURFACE_COLOR = '555555'
 

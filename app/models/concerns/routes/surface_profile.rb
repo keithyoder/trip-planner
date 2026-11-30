@@ -32,6 +32,35 @@ module Routes
       bus: 103 # transit bus
     }.freeze
 
+    # Surfaces that are the same road for our purposes are shown as one, under
+    # the key on the right. Routes keep ORS's own codes, so this only changes
+    # what is displayed. A type not listed here is shown as itself.
+    SURFACE_GROUPS = {
+      asphalt: :paved,
+      concrete: :paved,
+      unpaved: :dirt,
+      ground: :dirt,
+      gravel: :dirt,
+      compacted_gravel: :dirt,
+      fine_gravel: :dirt,
+      paving_stones: :cobblestone,
+      sett: :cobblestone
+    }.freeze
+
+    # @param code [Integer] a surface code as stored on a route
+    # @return [Symbol] the surface it is shown as, :unknown for a code we lack
+    def self.surface_group(code)
+      type = SURFACE_TYPES.key(code) || :unknown
+      SURFACE_GROUPS.fetch(type, type)
+    end
+
+    # @param surface_type [Symbol, String] as returned by .surface_group
+    # @return [String] its name, readable even before anyone has translated it
+    def self.surface_name(surface_type, locale: I18n.locale)
+      key = surface_type.to_s
+      I18n.t("surface_types.#{key}", locale: locale, default: key.tr('_', ' ').capitalize)
+    end
+
     # Groups surfaces into broader categories for simplified display.
     # Useful for colour-coding the map without needing 19 different colours.
     #
@@ -68,7 +97,7 @@ module Routes
     # Value object for a single surface segment with its geometry.
     # points is an array of [lat, lon] pairs following the road.
     SurfaceSegment = Data.define(
-      :surface_type,    # Symbol  — e.g. :asphalt, :gravel
+      :surface_type,    # Symbol  — e.g. :paved, :dirt (see SURFACE_GROUPS)
       :category,        # Symbol  — :paved | :cobblestone | :unpaved | :water | :hiking | :unknown
       :start_index,     # Integer — index into route geometry
       :end_index,       # Integer — index into route geometry
@@ -103,7 +132,7 @@ module Routes
         max_idx = geometry_points.size - 1
 
         surfaces['values'].each_with_index.filter_map do |(start_idx, end_idx, surface_code), i|
-          type     = SURFACE_TYPES.key(surface_code) || :unknown
+          type     = Routes::SurfaceProfile.surface_group(surface_code)
           category = SURFACE_CATEGORIES.fetch(type, :unknown)
 
           clamped_start = start_idx.clamp(0, max_idx)
@@ -128,7 +157,8 @@ module Routes
         end
       end
 
-      # Returns the overall surface breakdown from the ORS summary.
+      # Returns the overall surface breakdown from the ORS summary, one entry per
+      # group of surfaces, longest first.
       # Useful for displaying a legend or surface breakdown chart.
       #
       # @return [Array<SurfaceSummary>]
@@ -139,15 +169,13 @@ module Routes
         distance_unit = I18n.t('units.distance').to_sym
 
         surfaces['summary']
-          .map do |s|
-            type     = SURFACE_TYPES.key(s['value'].to_i) || :other
-            category = SURFACE_CATEGORIES.fetch(type, :unknown)
-
+          .group_by { |s| Routes::SurfaceProfile.surface_group(s['value'].to_i) }
+          .map do |type, entries|
             SurfaceSummary.new(
               surface_type: type,
-              category: category,
-              distance: Units::Distance.new(s['distance']).to_units(distance_unit),
-              percent: s['amount'].to_f
+              category: SURFACE_CATEGORIES.fetch(type, :unknown),
+              distance: Units::Distance.new(entries.sum { |s| s['distance'].to_f }).to_units(distance_unit),
+              percent: entries.sum { |s| s['amount'].to_f }
             )
           end
           .sort_by { |s| -s.percent }

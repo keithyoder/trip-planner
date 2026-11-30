@@ -419,28 +419,19 @@ en:
     hourly_chart_title: "Estimated hourly temperature"
     hourly_chart_note: "Modelled from climate normals using solar geometry"
   surface_types:
-    asphalt: Asphalt
     paved: Paved
-    unpaved: Unpaved
-    gravel: Gravel
     dirt: Dirt
-    ground: Ground
     unknown: Unknown
     water: Water
-    paving_stones: Paving stones
-    concrete: Concrete
     sand: Sand
     grass: Grass
     cobblestone: Cobblestone
     ice: Ice
     snow: Snow
-    compacted_gravel: Compacted gravel
-    fine_gravel: Fine gravel
     metal: Metal
     wood: Wood
     woodchips: Wood chips
     grass_paver: Grass pavers
-    sett: Setts
     hiking: Hiking trail
     rail: Rail
     bus: Bus

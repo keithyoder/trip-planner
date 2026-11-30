@@ -21,13 +21,6 @@ module FollowHelper
     degree_only ? "#{value}°" : "#{value} #{t('units.temperature_abbr')}"
   end
 
-  # Road surface in the visitor's language; the key is the ORS type name, so a
-  # type nobody has translated yet still reads sensibly instead of raising.
-  def follow_surface(surface_type)
-    key = surface_type.to_s
-    t("surface_types.#{key}", default: key.tr('_', ' ').capitalize)
-  end
-
   # Seconds from midnight -> "08:30".
   def follow_clock(seconds)
     format('%<h>02d:%<m>02d', h: (seconds / 3600).floor % 24, m: ((seconds % 3600) / 60).round % 60)

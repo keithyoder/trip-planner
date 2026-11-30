@@ -19,8 +19,6 @@ const SURFACE_CATEGORY_COLORS = {
 // within their category. cobblestone/paving_stones/sett are handled by the
 // :cobblestone category colour above and do not need entries here.
 const SURFACE_TYPE_COLORS = {
-  gravel:      '#cc5500',
-  dirt:        '#8b5e3c',
   sand:        '#c2a000',
   ice:         '#aaddff',
   grass:       '#4caf50',
@@ -198,7 +196,7 @@ export class MapManager {
 
         for (const segment of segments) {
             const color = surfaceColor(segment.surface_type, segment.category);
-            const label = (segment.surface_type || 'unknown').replace(/_/g, ' ');
+            const label = segment.label;
 
             const polyline = L.polyline(segment.points, {
                 color,
@@ -209,7 +207,7 @@ export class MapManager {
 
             if (withTooltip) {
                 polyline.bindTooltip(
-                    `<span style="text-transform:capitalize;">${label}</span>`,
+                    label,
                     { sticky: true, direction: 'top', offset: [0, -4] }
                 );
             }
@@ -240,23 +238,20 @@ export class MapManager {
      * @param {Array} segments  The same segments array passed to addSurfacePolylines
      */
     addSurfaceLegend(segments = []) {
-        // Collect only the categories present in this route
-        const activeCategories = segments.length > 0
-            ? [...new Set(segments.map(s => s.category))]
-            : Object.keys(SURFACE_CATEGORY_COLORS);
+        // One entry per surface on this route, in the order the road meets them
+        const surfaces = [...new Map(segments.map(s => [s.surface_type, s])).values()];
 
         const LegendControl = L.Control.extend({
             options: { position: 'bottomright' },
             onAdd() {
                 const div = L.DomUtil.create('div', 'leaflet-control leaflet-bar surface-legend');
                 div.style.cssText = 'background:#fff;padding:8px 10px;font-size:12px;line-height:1.6;';
-                div.innerHTML = activeCategories
-                    .filter(cat => SURFACE_CATEGORY_COLORS[cat])
-                    .map(cat =>
+                div.innerHTML = surfaces
+                    .map(surface =>
                         `<div>` +
                         `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;` +
-                        `background:${SURFACE_CATEGORY_COLORS[cat]};margin-right:6px;vertical-align:middle;"></span>` +
-                        `<span style="text-transform:capitalize;">${cat}</span>` +
+                        `background:${surfaceColor(surface.surface_type, surface.category)};margin-right:6px;vertical-align:middle;"></span>` +
+                        `<span>${surface.label}</span>` +
                         `</div>`
                     ).join('');
                 return div;

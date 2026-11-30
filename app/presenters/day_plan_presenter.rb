@@ -181,7 +181,7 @@ class DayPlanPresenter
     abbr = t('units.distance_abbr', locale: locale)
 
     rows = surfaces.map do |s|
-      name    = I18n.t("surface_types.#{s.surface_type}", locale: locale, default: s.surface_type.to_s.tr('_', ' ').capitalize)
+      name    = Routes::SurfaceProfile.surface_name(s.surface_type, locale: locale)
       value   = s.distance.to_units(unit).value.round(0)
       percent = s.percent.round
       "#{name} · #{value} #{abbr} · #{percent}%"
