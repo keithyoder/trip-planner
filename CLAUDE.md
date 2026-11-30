@@ -1,19 +1,20 @@
 # CLAUDE.md — trip-planner
 
-Rails app behind **trip.tessi.com.br**: planning, live telemetry, expenses and fuel tracking for a road trip by car through Brazil, Bolivia, Peru, Argentina and Chile. The vehicle is a 2014 Mitsubishi Pajero TR4 2.0L flex-fuel. The trip has **not started yet** (as of 2026-11-23), so there is room for upgrades and risky changes now. Once it is underway, production is in daily use and a broken deploy means a broken dashboard on the road.
+Rails app behind **trip.tessi.com.br**: planning, live telemetry, expenses and fuel tracking for a road trip by car through Brazil, Bolivia, Peru, Argentina and Chile. The vehicle is a 2014 Mitsubishi Pajero TR4 2.0L flex-fuel. The trip has **not started yet** (as of 2026-11-30), so there is room for upgrades and risky changes now. Once it is underway, production is in daily use and a broken deploy means a broken dashboard on the road.
 
 I'm the only developer and the only user. Prefer simple, direct solutions over generality.
 
 ## Stack
 
-- Ruby 3.4.13, Rails 7.2 (`load_defaults 7.0`), app module `RoadTrip`
-- PostgreSQL + PostGIS (`activerecord-postgis-adapter`, RGeo, `rgeo-geojson`), Scenic views, Redis (cache + calibration state)
-- Slim templates, Bootstrap 5 + Bootstrap Icons, Stimulus + Turbo, Leaflet, `jsbundling-rails` / `cssbundling-rails`
-- ActionCable for the live dashboard; ActiveJob/Sidekiq for background jobs
+- Ruby 3.4.13, Rails 8.1 (`load_defaults 8.1`), app module `RoadTrip`
+- PostgreSQL + PostGIS (`activerecord-postgis-adapter`, RGeo, `rgeo-geojson`), Scenic views
+- Redis: the production Rails cache (including barometric calibration state) and ActionCable. The `redis` gem is held below 6 because the server runs Redis 7.0, older than what redis 6 is tested against
+- Slim templates, Bootstrap 5 + Bootstrap Icons, Stimulus + Turbo, Leaflet, `jsbundling-rails` / `cssbundling-rails`, Sprockets. Node 22 and Yarn 1
+- ActionCable for the live dashboard; ActiveJob with **no queue backend** (see Background jobs)
 - Prawn for PDFs, Nokogiri for receipt XML, `money` + `money-open-exchange-rates`, Chartkick
 - Devise (`:omniauthable` + `:trackable` only, no passwords) + Google OAuth. Invite-only, see Authentication
 - i18n: `en` (default), `pt`, `es` — use `i18n-tasks` to find missing keys
-- Tests: Minitest (`test/`), fixtures. Lint: RuboCop. Schema annotations: `annotate`
+- Tests: Minitest (`test/`), fixtures. Lint: RuboCop. Schema annotations: `annotate` (stuck on 2.6.5: newer releases refuse Rails 8)
 
 Companion repo: **trip-telemetry** (Python on a Raspberry Pi 5). It reads OBD (ELM327), GPS (u-blox) and I2C sensors (BMP581, LTR390, SHTC3) and publishes to RabbitMQ. This app consumes that feed.
 
@@ -22,10 +23,13 @@ Companion repo: **trip-telemetry** (Python on a Raspberry Pi 5). It reads OBD (E
 ```bash
 bin/dev                      # local dev server (NOT bin/rails server: JS/CSS bundlers need it)
 bin/rails test               # Minitest
+bin/rails test test/system/landing_test.rb   # the one browser test CI runs
+bin/rails zeitwerk:check     # boots with eager loading, like production
 bundle exec rubocop          # lint
 bundle exec i18n-tasks missing
 bin/rails generate scenic:view name --version N
 bin/rails stimulus:manifest:update   # after adding a Stimulus controller
+bin/rails 'coverage:fetch_brazil[trip_id,layer,boundary]'   # also fetch (AR/UY), fetch_chile, fetch_peru
 ```
 
 ## External services
@@ -33,7 +37,9 @@ bin/rails stimulus:manifest:update   # after adding a Stimulus controller
 - **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation: `/openelevationservice/v0/line`
 - **Google Maps Directions** for transit legs (`ENV['GOOGLE_MAPS_API_KEY']`)
 - **Stadia Maps** (`osm_bright`) for web tiles. Print/PDF maps use our own map server when `MAP_SERVER_URL` is set, otherwise Stadia tiles (see Printed maps)
-- Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open Exchange Rates
+- Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open-Meteo (weather), Open Exchange Rates
+- **Anthropic API** (`ANTHROPIC_API_KEY`) for day plans, see Day plans
+- **Claro** coverage maps (Brazil, Chile, Peru, Argentina/Uruguay), see Mobile coverage
 - Exchange rates are cached in `storage/exchange_rates.json` (the free API quota is limited). Boot only calls the API when that file is missing; `bin/rails exchange_rates:refresh` updates it, then restart the app to load it
 - Secrets live in `.env` / `.env.production` (dotenv). Never commit them
 
@@ -44,18 +50,19 @@ Use service objects and concerns rather than fat models. Code is grouped into na
 | Namespace | What it does |
 |---|---|
 | `Routing::` | ORS/Google route calculation, waypoints, segments |
-| `Renderer::Map::Pdf`, `Renderer::Text::Pdf` | PDF atlas (parallel namespaces); shared `Renderer::WaypointIconography`, `Renderer::SurfaceStyling`. Needs DejaVu Sans + Bootstrap Icons TTF |
+| `Renderer::Map::Pdf`, `Renderer::Text::Pdf` | PDF atlas (parallel namespaces); shared `Renderer::WaypointIconography`, `Renderer::SurfaceStyling`. `Renderer::DayPlanPdf` joins one day's map and text pages. Needs DejaVu Sans + Bootstrap Icons TTF |
 | `Receipt::` | NFC-e import: `Receipt::Detector` → `Receipt::Detectors::Brazil` → `Receipt::Adapters::Brazil::Nfce`. Peru/Argentina/Chile/Bolivia adapters are stubs that raise `NotImplementedError` |
 | `Fuel::` | `Fuel::FillUp` (table `fuel_fill_ups`) → `Expense` → `Stop` → `Trip`. It is both the transaction record and the live fuel-state cache; `TelemetrySyncService` updates its running totals |
 | `Stops::` | `Stops::Detector` finds stops from gaps between `TripLog` segments |
-| `NetworkCoverage::` | `Union` is scoped **per route**, not per trip; `RouteCoverageBuilder` dispatches by country |
+| `NetworkCoverage::` | Carrier coverage: fetchers, `RouteSignal` + `SignalSmoother` for the printed map, `Union` (scoped **per route**, not per trip) and `RouteCoverageBuilder` for the route page's overlay. See Mobile coverage |
 | `Follow::` | Read-only viewer pages under `/follow`: `Days` (a route is a day; rest days fill the gaps, grouped by arrival country) and `PlannedDay` (stats, timed stops, altitude, sun, expected weather). Weather is read from cached `WeatherEstimate` rows only, never fetched during a viewer request |
 | `Landing::` | Data for the public landing page: `Overview` (trip phase, km, daily-cached map), `TripPhase`, `TripDistances`, `CurrentTrip`, `RouteMap` (+ pure `RouteRemainder`, `MapProjection`, `CountryOutlines`) |
 | `Units::` | Locale-aware units through `default_unit_for_locale` (from locale YAML); `LocalizedUnits` presenter concern |
 | `BarometricAltitude::` | `Calibrator`, with P0 persisted in Redis |
-| `SpeedBumps::`, `SpeedLimitAudit::` | Tooling for OSM contributions (detection, matching, GPX export) |
+| `SpeedBumps::`, `SpeedLimitAudit::` | Tooling for OSM contributions (detection, matching, GPX export). `SpeedLimitAudit` is only on the laptop, not committed |
+| `Weather::`, `Waypoints::`, `OsmBoundaries::`, `Overpass::`, `Trips::` | Weather client and estimates; waypoint OSM import and boundary assignment; boundary import; Overpass client; fuel calculator and GPX export |
 
-Front end: Stimulus controllers, with Leaflet logic kept in a `MapManager` class. Number formatting uses `Intl.NumberFormat` with the locale from `<meta name="app-locale">`.
+Front end: Stimulus controllers, with Leaflet logic kept in a `MapManager` class. Number formatting uses `Intl.NumberFormat` with the locale from `<meta name="app-locale">` (set by the dashboard view). Leaflet's stylesheet is **not** bundled with the JavaScript: layouts link `leaflet.css` ahead of our own styles, and a new map page on the `public` layout must add it with `content_for :library_styles`.
 
 ### Telemetry pipeline
 
@@ -63,6 +70,28 @@ Front end: Stimulus controllers, with Leaflet logic kept in a `MapManager` class
 
 - RabbitMQ messages can arrive **hours late**. `MAX_PROCESSING_DELAY = 2.minutes` discards stale messages so altitude isn't computed against an old P0. Keep that guard.
 - Barometric calibration: the primary calibration only happens while the car is stationary. A moving-window fallback kicks in after 1+ hour of staleness and uses the last 150 rows **ordered by `timestamp`**. Moving-window GPS calibration can look precise and still be systematically wrong because terrain biases the average. Treat it only as a fallback.
+
+### Background jobs
+
+No queue backend is configured, so ActiveJob uses its in-process `async` adapter. `perform_later` runs inside whichever process enqueued the job, and anything unfinished is lost when that process stops (a Passenger restart, or leaving the console). Nothing is dead-lettered.
+
+### Day plans
+
+Notes live per locale on each waypoint (`waypoints.notes`). `DayPlanGenerator` writes a route's plan, `DayPlanCondenser` shortens the notes to a day-wide word target, and `DayPlanTranslator` translates all of a route's notes in one request.
+
+- `DayPlanCondenserJob` **always clears the other two locales** of what it condenses, so running it with `source_locale: 'pt'` deletes en and es. To keep them, call the service with `clear_other_locales: false`.
+- `TranslateRouteJob` translates from English and clears es/pt notes on waypoints that have no English notes.
+- Consecutive routes share their boundary waypoint, so condensing or translating one day also changes its neighbour.
+
+### Mobile coverage
+
+Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per trip and per boundary (for Brazil, one state at a time), into `coverage_features`. Nothing fetches on its own: the route page and the printed map only read what is stored.
+
+- The printed map's route band (`RouteSignal`) shows signal only where at least 80% of the surrounding 1 km is covered (`SignalSmoother`).
+- "No data" is decided per country. A Brazilian state that was never fetched prints as **no signal** once any other state has data.
+- Claro Brazil publishes three signal levels (-88, -98, -110 dBm). The level is not stored, so the weakest counts as coverage and the map is optimistic.
+- The Brazil fetcher only warns, or says nothing, when a request fails. Check the coverage after a run.
+- Fetchers skip points already inside a stored polygon, so replacing old data means deleting those rows first.
 
 ### Printed maps
 
@@ -79,7 +108,7 @@ Front end: Stimulus controllers, with Leaflet logic kept in a `MapManager` class
 
 Google sign-in, **invite-only**: a `User` row must already exist for the Google account's email. There is no sign-up path and the callback never creates users.
 
-- Add a user from the console: `User.create!(email: "...", name: "...")`. The email must match the Google account. Prod has no users until you add one, so create yours **before** the first deploy of auth or you lock yourself out.
+- Add a user from the console: `User.create!(email: "...", name: "...")`. The email must match the Google account.
 - **Roles:** `users.role` is `viewer` (0, the default) or `admin` (1). Admins use the planner; viewers only see the read-only `/follow` pages. `ApplicationController` also has `before_action :require_admin!`, so every controller is admin-only unless it opts out with `skip_before_action :require_admin!` (currently `WelcomeController`, `LocalesController`, `SessionsController`, `FollowController`, `Follow::RoutesController`, `DashboardController`, which the viewers' "Live" link opens). Promote from the console: `User.find_by(email: "...").admin!`. The migration made everyone who existed at the time an admin.
 - `ApplicationController` has `before_action :authenticate_user!`. Public controllers opt out with `skip_before_action :authenticate_user!` (currently `WelcomeController`, `LocalesController`, `SessionsController`). New controllers are protected by default.
 - Devise only generates session routes for `database_authenticatable`, which we don't use. `/login` (`new_user_session`) and `/logout` are plain routes to `SessionsController`; Devise's failure app needs the `new_user_session` name to exist.
@@ -95,7 +124,7 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 
 - Everything on the landing page is computed on the server by `Landing::Overview`. **"Back home" is the trip's `completed` status**, set by hand; there is never a fixed return date. Days are counted in `America/Recife`. The trip shown is `Landing::CurrentTrip` (in progress, else next planned, else latest started).
 - Km driven comes from `trip_logs` since the trip's start date (`TripLog` has no `trip_id`); planned km is the sum of the real route legs.
-- The hero map is cached for a day (key includes today's date). `bin/rails landing:refresh_map` rebuilds it on demand. There is no Sidekiq here, so no job.
+- The hero map is cached for a day (key includes today's date). `bin/rails landing:refresh_map` rebuilds it on demand. There is no queue backend, so no job.
 - Follow-the-trip URLs are in `config/social_links.yml`.
 - Login is Google only, so the design's password fields and reset link do not exist. A failed sign-in shows the red alert with the reason from the `auth.*` messages. After sign-in the visitor returns to the page that sent them to `/login`.
 - Desktop is deliberately tighter than the design so the follow links are in the first screen at about 1440x812 (a `min-width:721px` block at the end of `public.scss`); 721-1000px stacks the map under the patch and text, and phones keep the design's own sizes. Measure with a real viewport, not a resized window: headless Chrome will not lay out narrower than about 500px.
@@ -107,7 +136,7 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 ## Conventions and preferences
 
 - **Validate in the Rails console first.** Before building UI or a full feature, prove the query or service in `bin/rails c`. Data entry such as budgets often stays console-only.
-- **Fail loudly.** Never swallow exceptions; raise with a descriptive message. No silent retries: prefer Sidekiq dead-lettering on first failure over `retry_on`.
+- **Fail loudly.** Never swallow exceptions; raise with a descriptive message. No silent retries: don't add `retry_on` (the two weather jobs that have it predate this).
 - **No redundant columns.** Derive values from associations. For example, `Expense` gets `occurred_at` and lat/lng from its `Stop`.
 - **Don't assume schema.** Check `db/schema.rb` / model annotations to tell whether something is a column or a computed method before using it. Ask for a method body rather than guessing it.
 - Work in small, reviewable steps, one file at a time once the design is settled.
@@ -151,9 +180,10 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 
 ## Deploy and production
 
-- Capistrano + Passenger embedded in Nginx (there's no separate Passenger systemd unit; only `nginx.service`).
+- Capistrano + Passenger embedded in Nginx (there's no separate Passenger systemd unit; only `nginx.service`). The server runs `yarn install` and builds assets during the deploy.
 - Push env changes: `scp .env.production yoder@trip.tessi.com.br:/var/www/trip-planner/shared`
 - **After every deploy, restart `telemetry-sync.service` by hand.** Capistrano only restarts the web app.
+- Redis cache errors are logged, not raised. If Redis misbehaves, barometric calibration falls back to the default P0 and only `production.log` says why (`RedisCacheStore:`).
 - Logs, in order of usefulness:
   1. `/var/www/trip-planner/current/log/production.log` (under `current/`, not `shared/`; `log` isn't in `linked_dirs`, so it resets each deploy)
   2. `/var/log/nginx/trip-error.log`
@@ -165,7 +195,7 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 - **Fuel model at altitude.** The current ENGINE_LOAD speed-density estimate doesn't correct for the 40–60% drop in air density on the altiplano (3,000–4,500 m). The plan is to switch to MAP/IAT ideal-gas: a flat VE constant first, then a least-squares fit across several legs, then an RPM-bucket VE table only if the residuals require it.
 - The `FuelUsed` calibration factor (1.685×) comes from a single data point. Re-derive it from a clean fill-to-fill leg.
 - Undecided: a `Vehicle` model vs. hardcoded tank capacity; distance-to-empty smoothing; a fast path for manual fuel entry. Dashboard fuel gauge widget is in progress.
-- **Planned (not started): move the website to `aquinomeumoco.com.br`.** Both names already resolve to the same server. The code is host-agnostic (no `force_ssl`, host allow-list or hard-coded callback), so it needs: nginx `server_name`, a TLS cert for the new name, and `https://aquinomeumoco.com.br/users/auth/google_oauth2/callback` added to the Google OAuth client. **Keep `trip.tessi.com.br` resolving**: it is also the hostname for RabbitMQ (`RABBITMQ_HOST`, which the Pi in trip-telemetry publishes to), the prod `DATABASE_URL`, and Capistrano's SSH target in `config/deploy/production.rb`. Dropping it stops live telemetry.
+- **Planned (not started): move the website to `aquinomeumoco.com.br`.** Both names already resolve to the same server. The code is host-agnostic (no `force_ssl`, host allow-list or hard-coded callback), so it needs: nginx `server_name`, a TLS cert for the new name, and `https://aquinomeumoco.com.br/users/auth/google_oauth2/callback` added to the Google OAuth client. **Keep `trip.tessi.com.br` resolving**: it is also the hostname for RabbitMQ (`RABBITMQ_HOST`, which the Pi in trip-telemetry publishes to), the database URL used to reach prod from the laptop, and Capistrano's SSH target in `config/deploy/production.rb`. Dropping it stops live telemetry.
 - NFC-e adapters for PE/AR/CL/BO are still stubs.
-- Auth is verified by automated tests only (`test/integration/google_sign_in_test.rb`, `test/channels/application_cable/connection_test.rb`). The real Google round trip still needs a manual check.
-- Planned: split `DayTextPdfRenderer` into sub-modules parallel to `Renderer::Map`; daily food budget as a `TripExpense` line item.
+- `test/integration/google_sign_in_test.rb` mocks Google, so after changing the OmniAuth or OAuth gems, sign in for real (in a private window, keeping your current session) once deployed.
+- Planned: daily food budget as a `TripExpense` line item.
