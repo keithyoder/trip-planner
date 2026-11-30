@@ -29,7 +29,8 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
     assert_includes prompt, "--- SECTION #{@start.id} ---\n#### Morning"
     assert_includes prompt, "--- SECTION #{@finish.id} ---\nArrives."
     assert_not_includes prompt, "--- SECTION #{@middle.id} ---"
-    assert_includes prompt, 'The source text below has 7 words'
+    # a short day still gets the whole page
+    assert_includes prompt, 'must NOT exceed 500 words'
     assert_equal "#### Mañana\n\nSale de __Três Passos__.", @start.reload.notes['es']
     assert_equal 'Chega.', @finish.reload.notes['pt']
     assert_equal 'Llega.', @finish.notes['es']
@@ -53,12 +54,25 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
     assert_rejected(reply.split('=== Português ===').first, /Expected sections for \["es", "pt"\]/)
   end
 
-  test 'saves nothing when the reply was cut off' do
-    assert_rejected(reply, /max_tokens/, stop_reason: 'max_tokens')
+  test 'saves nothing when the reply was cut off, without asking again' do
+    assert_rejected(reply, /max_tokens/, stop_reason: 'max_tokens', attempts: 1)
+  end
+
+  test 'asks again when the opening text is lifted above the first marker' do
+    marker = "--- SECTION #{@start.id} ---\n"
+    lifted = reply.gsub(marker, "Un día de subida.\n\n#{marker}")
+    calls = []
+
+    assert translator(lifted, reply, calls: calls).translate
+
+    assert_equal 2, calls.size
+    assert_includes calls.last.last[:content], "Unexpected text before the first section of 'es'"
+    assert_includes calls.last.last[:content], 'Spanish (Latin American) and Portuguese (Brazilian)'
+    assert_equal "#### Mañana\n\nSale de __Três Passos__.", @start.reload.notes['es']
   end
 
   test 'sends a long translation back and keeps the language that already fitted' do
-    long = reply.sub('Sale de __Três Passos__.', 'Sale muy temprano de la ciudad de __Três Passos__.')
+    long = spanish_padded_to(520)
     shorter = reply.split('=== Português ===').first.sub('Llega.', 'Arriba.')
     calls = []
 
@@ -67,15 +81,31 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
     assert_equal 2, calls.size
     follow_up = calls.last.last
     assert_equal %w[user assistant user], calls.last.pluck(:role)
-    assert_includes follow_up[:content], 'Spanish (Latin American): 12 words, 5 more than allowed'
-    assert_includes follow_up[:content], "section #{@start.id}: 6 -> 11"
+    assert_includes follow_up[:content], 'Spanish (Latin American): 520 words, 20 more than allowed'
+    assert_includes follow_up[:content], "section #{@finish.id}: 1 -> 514"
     assert_not_includes follow_up[:content], 'Portuguese'
     assert_equal 'Arriba.', @finish.reload.notes['es']
     assert_equal 'Chega.', @finish.notes['pt']
   end
 
+  test 'accepts a few words over the page' do
+    calls = []
+
+    assert translator(spanish_padded_to(505), calls: calls).translate
+    assert_equal 1, calls.size
+  end
+
+  test 'lets a day longer than the page keep its own length' do
+    @finish.update!(notes: { 'en' => ('word ' * 994).strip })
+    calls = []
+
+    assert translator(spanish_padded_to(1010), calls: calls).translate
+    assert_equal 1, calls.size
+    assert_includes calls.first.first[:content], 'must NOT exceed 1000 words'
+  end
+
   test 'ignores a language that already fitted when it is sent again' do
-    long = reply.sub('Sale de __Três Passos__.', 'Sale muy temprano de la ciudad de __Três Passos__.')
+    long = spanish_padded_to(506)
     both_again = reply.sub('Chega.', 'Chegou.')
 
     assert translator(long, both_again).translate
@@ -84,7 +114,7 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
   end
 
   test 'saves nothing when a translation stays longer than the source' do
-    long = reply.sub('Sale de __Três Passos__.', 'Sale muy temprano de la ciudad de __Três Passos__.')
+    long = spanish_padded_to(520)
     shorter_but_still_long = long.split('=== Português ===').first
     calls = []
 
@@ -93,7 +123,7 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
     end
 
     assert_equal 4, calls.size
-    assert_match(/Still longer than the 7-word source after 4 attempts: es 12 words/, error.message)
+    assert_match(/Still longer than the 500-word limit after 4 attempts: es 520 words/, error.message)
     assert_nil @start.reload.notes['pt']
     assert_equal 'Viejo.', @finish.reload.notes['es']
   end
@@ -138,6 +168,11 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
     REPLY
   end
 
+  # The reply with its Spanish, 7 words as it stands, padded to a given length.
+  def spanish_padded_to(words)
+    reply.sub('Llega.', "Llega. #{'más ' * (words - 7)}")
+  end
+
   # A translator whose HTTP call is replaced by canned API responses, one per call.
   def translator(*texts, calls: [], stop_reason: 'end_turn', source_locale: :en, leading: [])
     DayPlanTranslator.new(@route, source_locale: source_locale).tap do |service|
@@ -149,11 +184,14 @@ class DayPlanTranslatorTest < ActiveSupport::TestCase
     end
   end
 
-  def assert_rejected(text, message, stop_reason: 'end_turn')
+  # The same unusable reply every time it is asked for.
+  def assert_rejected(text, message, stop_reason: 'end_turn', attempts: DayPlanTranslator::MAX_ATTEMPTS)
+    calls = []
     error = assert_raises(DayPlanTranslator::TranslationError) do
-      translator(text, stop_reason: stop_reason).translate
+      translator(*([text] * attempts), calls: calls, stop_reason: stop_reason).translate
     end
 
+    assert_equal attempts, calls.size
     assert_match message, error.message
     assert_nil @start.reload.notes['es']
     assert_equal 'Viejo.', @finish.reload.notes['es']

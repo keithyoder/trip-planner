@@ -16,9 +16,12 @@
 # locales populated. Waypoints with no notes for the source locale are left out.
 # Nothing is saved unless every section comes back in every target locale.
 #
-# No translation may have more words than its source, or the day outgrows its
-# page. Models can't count reliably as they write, so the words are counted here
-# and a long translation is sent back to be shortened.
+# A translation may be as long as its source, or the page's 500 words if that is
+# more, give or take 1%. Any longer and the day outgrows its page. Models can't
+# count reliably as they write, so the words are counted here and a long
+# translation is sent back to be shortened. A reply that breaks the
+# format is sent back too: the model slips now and then, such as by lifting the
+# day's opening paragraph above the first marker.
 #
 # Consecutive routes share their boundary waypoint, so its notes are translated
 # with both days and the later run wins.
@@ -42,9 +45,14 @@ class DayPlanTranslator
   API_URL    = URI('https://api.anthropic.com/v1/messages').freeze
   # A whole day in two languages can outlast Net::HTTP's 60-second default.
   READ_TIMEOUT = 180
-  # Replies asked for in all: the first, then up to three to shorten what ran long.
+  # Replies asked for in all: the first, then up to three to put right a reply that
+  # ran long or broke the format.
   MAX_ATTEMPTS = 4
-  # How much of the limit a shortening aims for, to leave room for overshoot.
+  # A day plan page holds this many words, so no translation has to be shorter.
+  PAGE_WORDS = 500
+  # How far over the limit is still close enough to fit: 505 words against 500.
+  LEEWAY_PERCENT = 1
+  # How much of the limit a shortening aims for, since replies overshoot.
   RETRY_TARGET = 0.96
 
   LOCALES = %w[en es pt].freeze
@@ -67,6 +75,8 @@ class DayPlanTranslator
   SECTION_MARKER  = /^---[ \t]*SECTION[ \t]+(\d+)[ \t]*---[ \t]*$/
 
   class TranslationError < StandardError; end
+  # A complete reply that can't be split into languages and sections.
+  class MalformedReplyError < TranslationError; end
   class InvalidLocaleError < StandardError; end
 
   # @param route [Route]
@@ -84,8 +94,8 @@ class DayPlanTranslator
   # Always overwrites the target locales even if they already have content.
   #
   # @return [Boolean] true if translations were saved, false if no waypoint has source notes
-  # @raise [TranslationError] if the API call fails, returns an unexpected response, or
-  #   a translation is still longer than the source after MAX_ATTEMPTS
+  # @raise [TranslationError] if the API call fails or is cut off, or the reply is
+  #   still malformed or too long after MAX_ATTEMPTS
   def translate
     waypoints = @route.waypoints.select { |wp| wp.notes&.dig(@source_locale).present? }
 
@@ -112,6 +122,14 @@ class DayPlanTranslator
     texts.sum { |text| text.split.size }
   end
 
+  def word_limit(waypoints)
+    [word_count(waypoints.map { |wp| wp.notes[@source_locale] }), PAGE_WORDS].max
+  end
+
+  def over_limit?(sections, limit)
+    word_count(sections.values) > limit + (limit * LEEWAY_PERCENT / 100)
+  end
+
   def build_prompt(waypoints, target_locales, limit)
     target_descriptions = target_locales.map { |l| LANGUAGE_NAMES[l] }.join(' and ')
     source_language     = LANGUAGE_NAMES[@source_locale]
@@ -128,7 +146,7 @@ class DayPlanTranslator
 
       Return only the translations, with no preamble, commentary or notes. Start each translation with a line containing only its language name between triple equals signs (for example, === Español ===), followed by the translated text.
 
-      The source is divided into sections, one per stop, in route order. Each section begins with a marker line such as --- SECTION 123 ---. In every translation, repeat each marker line exactly as written, on its own line and in the same order, followed by that section's text. Do not merge, split, drop or reorder sections, or move content between them.
+      The source is divided into sections, one per stop, in route order. Each section begins with a marker line such as --- SECTION 123 ---. In every translation, repeat each marker line exactly as written, on its own line and in the same order, followed by that section's text. Do not merge, split, drop or reorder sections, or move content between them. Nothing may come between a language line and its first marker: an opening paragraph that introduces the whole day still belongs under the marker it follows in the source.
 
       ## Translation philosophy
 
@@ -180,7 +198,7 @@ class DayPlanTranslator
 
       ## Length: hard ceiling
 
-      Each translation must NOT exceed the word count of the source, because the day plan has to fit on one page. Spanish and Portuguese naturally run longer than English, so tighten as you write. Aim for 3-5% under the source count to leave a margin. The source text below has #{limit} words, so that is the most each translation may have.
+      Each translation must NOT exceed #{limit} words, because the day plan has to fit on one page. Spanish and Portuguese naturally run longer than English, so tighten as you write. Aim for 3-5% under that limit to leave a margin.
 
       The ceiling applies to the total across all sections, not to each one: a section may run longer if others are tighter.
 
@@ -202,28 +220,49 @@ class DayPlanTranslator
   end
 
   # @return [Hash{String => Hash{Integer => String}}] locale => waypoint id => text,
-  #   each locale within the source's word count
+  #   each locale within the word limit
   def call_api(waypoints, target_locales)
-    limit = word_count(waypoints.map { |wp| wp.notes[@source_locale] })
+    limit = word_limit(waypoints)
     messages = [{ role: 'user', content: build_prompt(waypoints, target_locales, limit) }]
     translations = {}
     pending = target_locales
+    failure = nil
 
     MAX_ATTEMPTS.times do |attempt|
       response = post_message(messages)
-      reply = parse_response(response, pending, waypoints.map(&:id), settled: translations.keys - pending)
-      translations.merge!(reply)
+      translations.merge!(parse_response(response, pending, waypoints.map(&:id), settled: translations.keys - pending))
       log_word_counts(attempt, limit, translations)
 
-      pending = pending.select { |locale| word_count(translations[locale].values) > limit }
+      pending = pending.select { |locale| over_limit?(translations[locale], limit) }
       return translations if pending.empty?
 
-      messages += [{ role: 'assistant', content: response[:content] },
-                   { role: 'user', content: shorten_message(waypoints, translations.slice(*pending), limit) }]
+      failure = too_long_error(limit, translations.slice(*pending))
+      messages += follow_up(response, shorten_message(waypoints, translations.slice(*pending), limit))
+    rescue MalformedReplyError => e
+      failure = e
+      messages += follow_up(response, reformat_message(e, pending))
     end
 
-    raise TranslationError, "Still longer than the #{limit}-word source after #{MAX_ATTEMPTS} attempts: " \
-                            "#{word_counts(translations.slice(*pending))}"
+    raise failure
+  end
+
+  # The reply goes back as it came, followed by what was wrong with it.
+  def follow_up(response, correction)
+    [{ role: 'assistant', content: response[:content] }, { role: 'user', content: correction }]
+  end
+
+  def too_long_error(limit, too_long)
+    TranslationError.new(
+      "Still longer than the #{limit}-word limit after #{MAX_ATTEMPTS} attempts: #{word_counts(too_long)}"
+    )
+  end
+
+  def reformat_message(error, locales)
+    <<~MESSAGE
+      That reply could not be used: #{error.message}
+
+      Reply again with #{locales.map { |l| LANGUAGE_NAMES[l] }.join(' and ')}, complete: each "=== Language ===" line, then straight away the first section marker. Every line of text goes under the marker it follows in the source, including an opening paragraph that introduces the whole day. Repeat every marker, in order, and add nothing else.
+    MESSAGE
   end
 
   def word_counts(translations)
@@ -232,7 +271,7 @@ class DayPlanTranslator
 
   def log_word_counts(attempt, limit, translations)
     Rails.logger.info(
-      "[DayPlanTranslator] Route ##{@route.id}: attempt #{attempt + 1}, source #{limit} words, " \
+      "[DayPlanTranslator] Route ##{@route.id}: attempt #{attempt + 1}, limit #{limit} words, " \
       "#{word_counts(translations)}"
     )
   end
@@ -250,7 +289,7 @@ class DayPlanTranslator
     end
 
     <<~MESSAGE
-      These translations are longer than the #{limit}-word source, which they must not exceed:
+      These translations are longer than the limit of #{limit} words:
 
       #{languages.join("\n")}
 
@@ -313,13 +352,13 @@ class DayPlanTranslator
     preamble, *parts = content.gsub("\r\n", "\n").split(LANGUAGE_HEADER, -1)
 
     if preamble.present?
-      raise TranslationError, "Unexpected text before the first language header: #{preamble.truncate(200).inspect}"
+      raise MalformedReplyError, "Unexpected text before the first language header: #{preamble.truncate(200).inspect}"
     end
 
     result = parts.each_slice(2).with_object({}) do |(header, body), sections|
       locale = locale_for_header(header)
-      raise TranslationError, "Duplicate section for locale '#{locale}'" if sections.key?(locale)
-      raise TranslationError, "Empty translation for locale '#{locale}'" if body.blank?
+      raise MalformedReplyError, "Duplicate section for locale '#{locale}'" if sections.key?(locale)
+      raise MalformedReplyError, "Empty translation for locale '#{locale}'" if body.blank?
 
       sections[locale] = body.strip
     end
@@ -328,7 +367,7 @@ class DayPlanTranslator
     result = result.except(*settled)
     return result if result.keys.sort == target_locales.sort
 
-    raise TranslationError,
+    raise MalformedReplyError,
           "Expected sections for #{target_locales.inspect}, got #{result.keys.inspect}"
   end
 
@@ -340,7 +379,7 @@ class DayPlanTranslator
     preamble, *parts = body.split(SECTION_MARKER, -1)
 
     if preamble.present?
-      raise TranslationError,
+      raise MalformedReplyError,
             "Unexpected text before the first section of '#{locale}': #{preamble.strip.truncate(200).inspect}"
     end
 
@@ -348,12 +387,12 @@ class DayPlanTranslator
     found_ids = sections.map(&:first)
 
     unless found_ids == waypoint_ids
-      raise TranslationError,
+      raise MalformedReplyError,
             "Expected sections #{waypoint_ids.inspect} for '#{locale}', got #{found_ids.inspect}"
     end
 
     empty_id, = sections.find { |_, text| text.empty? }
-    raise TranslationError, "Empty section #{empty_id} for '#{locale}'" if empty_id
+    raise MalformedReplyError, "Empty section #{empty_id} for '#{locale}'" if empty_id
 
     sections.to_h
   end
@@ -363,7 +402,7 @@ class DayPlanTranslator
     name = header.sub(/\s*\(.*\)\z/, '').downcase
 
     HEADER_NAMES.find { |_, names| names.include?(name) }&.first ||
-      raise(TranslationError, "Unrecognised language header: #{header.inspect}")
+      raise(MalformedReplyError, "Unrecognised language header: #{header.inspect}")
   end
 
   # @param translations [Hash{String => Hash{Integer => String}}] locale => waypoint id => text
