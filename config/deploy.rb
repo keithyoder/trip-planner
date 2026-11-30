@@ -6,6 +6,9 @@ lock '~> 3.20.0'
 set :application, 'trip-planner'
 set :repo_url, 'https://github.com/keithyoder/trip-planner.git'
 
+# One source for the Ruby version; the deploy stops early if the server lacks it.
+set :rbenv_ruby, File.read(File.expand_path('../.ruby-version', __dir__)).strip
+
 # Default branch is :master
 set :branch, ENV['BRANCH'] || 'main'
 
@@ -48,9 +51,12 @@ namespace :deploy do
   desc 'Restart telemetry-sync service'
   task :restart_telemetry_sync do
     on roles(:app) do
-      execute :sudo, :systemctl, :restart, 'telemetry-sync.service'
+      # -n fails at once instead of waiting at a password prompt. The server needs
+      # a sudoers rule allowing exactly this command.
+      execute :sudo, '-n', :systemctl, :restart, 'telemetry-sync.service'
     end
   end
 end
 
-after 'deploy:published', 'deploy:restart_telemetry_sync'
+# Last, so a failed restart doesn't also skip the cleanup of old releases.
+after 'deploy:finished', 'deploy:restart_telemetry_sync'

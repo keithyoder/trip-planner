@@ -182,7 +182,7 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 
 - Capistrano + Passenger embedded in Nginx (there's no separate Passenger systemd unit; only `nginx.service`). The server runs `yarn install` and builds assets during the deploy.
 - Push env changes: `scp .env.production yoder@trip.tessi.com.br:/var/www/trip-planner/shared`
-- **After every deploy, restart `telemetry-sync.service` by hand.** Capistrano only restarts the web app.
+- The deploy restarts the web app and, as its last step, `telemetry-sync.service` (`deploy:restart_telemetry_sync`). That needs a sudoers rule on the server letting `yoder` run `systemctl restart telemetry-sync.service` without a password; without it the deploy ends in an error and the service keeps running the old code. Its log is `/var/log/telemetry-sync.log`.
 - Redis cache errors are logged, not raised. If Redis misbehaves, barometric calibration falls back to the default P0 and only `production.log` says why (`RedisCacheStore:`).
 - Logs, in order of usefulness:
   1. `/var/www/trip-planner/current/log/production.log` (under `current/`, not `shared/`; `log` isn't in `linked_dirs`, so it resets each deploy)
