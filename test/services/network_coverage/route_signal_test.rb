@@ -14,36 +14,60 @@ class RouteSignalTest < ActiveSupport::TestCase
     stretches.map(&:status)
   end
 
+  # The statuses of a run of road, with how many ~111 m pieces each one covers.
+  def runs(stretches)
+    stretches.map { |stretch| [stretch.status, stretch.coordinates.size - 1] }
+  end
+
   test 'splits the road where the signal changes, without breaks in the line' do
     stretches = NetworkCoverage::RouteSignal.stretches_from(
-      samples(*([:signal] * 3), *([:no_signal] * 12), *([:signal] * 3))
+      samples(*([:signal] * 20), *([:no_signal] * 20), *([:signal] * 20))
     )
 
     assert_equal %i[signal no_signal signal], statuses(stretches)
     stretches.each_cons(2) { |a, b| assert_equal a.coordinates.last, b.coordinates.first }
+    assert_equal 59, runs(stretches).sum(&:last)
   end
 
-  test 'draws a loss of signal under a kilometre as signal' do
+  test 'draws a lone hole under a fifth of a kilometre as signal' do
     stretches = NetworkCoverage::RouteSignal.stretches_from(
-      samples(:signal, :signal, :no_signal, :no_signal, :signal, :signal)
+      samples(*([:signal] * 10), :no_signal, *([:signal] * 10))
     )
 
     assert_equal [:signal], statuses(stretches)
-    assert_equal 6, stretches.first.coordinates.size
+    assert_equal 21, stretches.first.coordinates.size
   end
 
-  test 'fills a short gap at the end of the road' do
-    stretches = NetworkCoverage::RouteSignal.stretches_from(samples(:signal, :signal, :no_signal, :no_signal))
-
-    assert_equal [:signal], statuses(stretches)
-  end
-
-  test 'keeps a short gap that touches road with no data' do
+  test 'draws patchy coverage as no signal, covered bits included' do
+    patchy = %i[signal signal no_signal] * 8
     stretches = NetworkCoverage::RouteSignal.stretches_from(
-      samples(:signal, :signal, :no_signal, :no_data, :no_data)
+      samples(*([:signal] * 20), *patchy, *([:signal] * 20))
     )
 
-    assert_equal %i[signal no_signal no_data], statuses(stretches)
+    assert_equal %i[signal no_signal signal], statuses(stretches)
+    assert_operator runs(stretches)[1].last, :>=, 18
+  end
+
+  test 'starts a long loss of signal about 300 m early' do
+    stretches = NetworkCoverage::RouteSignal.stretches_from(
+      samples(*([:signal] * 20), *([:no_signal] * 20))
+    )
+
+    # 20 covered pieces less the three (~333 m) that are mostly beside the gap
+    assert_equal [[:signal, 17], [:no_signal, 22]], runs(stretches)
+  end
+
+  test 'leaves road with no data out of the share beside it' do
+    stretches = NetworkCoverage::RouteSignal.stretches_from(
+      samples(*([:signal] * 10), *([:no_data] * 10))
+    )
+
+    assert_equal [[:signal, 10], [:no_data, 9]], runs(stretches)
+  end
+
+  test 'has no stretches for fewer than two points' do
+    assert_empty NetworkCoverage::RouteSignal.stretches_from(samples(:signal))
+    assert_empty NetworkCoverage::RouteSignal.stretches_from([])
   end
 
   test 'marks a whole route with no fetched coverage as having no data' do
@@ -65,7 +89,8 @@ class RouteSignalTest < ActiveSupport::TestCase
     stretches = NetworkCoverage::RouteSignal.new(Route.where(trip: trip).order(:id).last).stretches
 
     assert_equal %i[signal no_signal no_data], statuses(stretches)
-    assert_in_delta(-23.1, stretches[1].coordinates.first[1], 0.002)
+    # coverage ends at -23.1; under 80% of the surrounding km is covered ~300 m before
+    assert_in_delta(-23.097, stretches[1].coordinates.first[1], 0.002)
     assert_in_delta(-23.2, stretches[2].coordinates.first[1], 0.002)
   end
 
