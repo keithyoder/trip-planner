@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus"
-import "leaflet-css"
 import L from "leaflet"
 
 // The map on the read-only day pages: the planned line (ink, with a white edge)
