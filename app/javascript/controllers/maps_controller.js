@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus"
-import "leaflet-css"
 import { MapManager } from "../utils/map_manager"
 
 // Connects to data-controller="maps"

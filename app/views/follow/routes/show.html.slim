@@ -1,5 +1,7 @@
 - content_for :title, t('follow.page_title')
 - content_for :page_class, 'page-day'
+- content_for :library_styles do
+  = stylesheet_link_tag 'leaflet'
 - content_for :scripts do
   = javascript_include_tag 'application', defer: true
 = render 'follow/header', current: :days
