@@ -59,8 +59,10 @@
 set :pty, true
 
 server 'trip.tessi.com.br', user: 'yoder', roles: %w[app db web]
-append :linked_files, '.env.production'
-# append :linked_files, 'config/master.key'
+
+# assets:precompile builds the JavaScript and CSS itself. Skipping its own
+# unlocked `yarn install` leaves the one below, which sticks to yarn.lock.
+set :default_env, { 'SKIP_YARN_INSTALL' => '1' }
 
 namespace :deploy do
   desc 'Run yarn install'
@@ -71,30 +73,6 @@ namespace :deploy do
       end
     end
   end
-
-  desc 'Build CSS'
-  task :build_css do
-    on roles(:web) do
-      within release_path do
-        execute :yarn, 'build:css'
-      end
-    end
-  end
 end
 
-namespace :telemetry_sync do
-  desc 'Restart telemetry-sync service'
-  task :restart do
-    on roles(:app) do
-      execute :sudo, :systemctl, :restart, 'telemetry-sync.service'
-      info 'Telemetry sync service restarted'
-    end
-  end
-end
-
-# Run in this order
 before 'deploy:assets:precompile', 'deploy:yarn_install'
-after 'deploy:yarn_install', 'deploy:build_css'
-
-# Automatically restart after publishing
-# after 'deploy:publishing', 'telemetry_sync:restart'
