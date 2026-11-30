@@ -16,6 +16,10 @@
 # locales populated. Waypoints with no notes for the source locale are left out.
 # Nothing is saved unless every section comes back in every target locale.
 #
+# No translation may have more words than its source, or the day outgrows its
+# page. Models can't count reliably as they write, so the words are counted here
+# and a long translation is sent back to be shortened.
+#
 # Consecutive routes share their boundary waypoint, so its notes are translated
 # with both days and the later run wins.
 #
@@ -29,11 +33,19 @@
 #   DayPlanTranslator.new(Route.find(2), source_locale: :en).translate
 #
 class DayPlanTranslator
-  MODEL      = 'claude-haiku-4-5-20251001'
-  MAX_TOKENS = 8192
+  MODEL      = 'claude-haiku-5-5'
+  # The model's thinking counts against this too, not only the translations.
+  MAX_TOKENS = 16_000
+  # How hard the model thinks. At 'high' it can spend all of MAX_TOKENS thinking and
+  # never write the translation; at 'low' it falls short of the word ceiling.
+  EFFORT     = 'medium'
   API_URL    = URI('https://api.anthropic.com/v1/messages').freeze
   # A whole day in two languages can outlast Net::HTTP's 60-second default.
   READ_TIMEOUT = 180
+  # Replies asked for in all: the first, then up to three to shorten what ran long.
+  MAX_ATTEMPTS = 4
+  # How much of the limit a shortening aims for, to leave room for overshoot.
+  RETRY_TARGET = 0.96
 
   LOCALES = %w[en es pt].freeze
 
@@ -72,7 +84,8 @@ class DayPlanTranslator
   # Always overwrites the target locales even if they already have content.
   #
   # @return [Boolean] true if translations were saved, false if no waypoint has source notes
-  # @raise [TranslationError] if the API call fails or returns an unexpected response
+  # @raise [TranslationError] if the API call fails, returns an unexpected response, or
+  #   a translation is still longer than the source after MAX_ATTEMPTS
   def translate
     waypoints = @route.waypoints.select { |wp| wp.notes&.dig(@source_locale).present? }
 
@@ -95,7 +108,11 @@ class DayPlanTranslator
 
   private
 
-  def build_prompt(waypoints, target_locales)
+  def word_count(texts)
+    texts.sum { |text| text.split.size }
+  end
+
+  def build_prompt(waypoints, target_locales, limit)
     target_descriptions = target_locales.map { |l| LANGUAGE_NAMES[l] }.join(' and ')
     source_language     = LANGUAGE_NAMES[@source_locale]
     source_text         = waypoints.map do |wp|
@@ -163,7 +180,7 @@ class DayPlanTranslator
 
       ## Length: hard ceiling
 
-      Each translation must NOT exceed the word count of the source, because the day plan has to fit on one page. Spanish and Portuguese naturally run longer than English, so tighten as you write. Aim for 3-5% under the source count to leave a margin.
+      Each translation must NOT exceed the word count of the source, because the day plan has to fit on one page. Spanish and Portuguese naturally run longer than English, so tighten as you write. Aim for 3-5% under the source count to leave a margin. The source text below has #{limit} words, so that is the most each translation may have.
 
       The ceiling applies to the total across all sections, not to each one: a section may run longer if others are tighter.
 
@@ -184,13 +201,64 @@ class DayPlanTranslator
     PROMPT
   end
 
+  # @return [Hash{String => Hash{Integer => String}}] locale => waypoint id => text,
+  #   each locale within the source's word count
   def call_api(waypoints, target_locales)
-    response = post_message(build_prompt(waypoints, target_locales))
+    limit = word_count(waypoints.map { |wp| wp.notes[@source_locale] })
+    messages = [{ role: 'user', content: build_prompt(waypoints, target_locales, limit) }]
+    translations = {}
+    pending = target_locales
 
-    parse_response(response, target_locales, waypoints.map(&:id))
+    MAX_ATTEMPTS.times do |attempt|
+      response = post_message(messages)
+      reply = parse_response(response, pending, waypoints.map(&:id), settled: translations.keys - pending)
+      translations.merge!(reply)
+      log_word_counts(attempt, limit, translations)
+
+      pending = pending.select { |locale| word_count(translations[locale].values) > limit }
+      return translations if pending.empty?
+
+      messages += [{ role: 'assistant', content: response[:content] },
+                   { role: 'user', content: shorten_message(waypoints, translations.slice(*pending), limit) }]
+    end
+
+    raise TranslationError, "Still longer than the #{limit}-word source after #{MAX_ATTEMPTS} attempts: " \
+                            "#{word_counts(translations.slice(*pending))}"
   end
 
-  def post_message(prompt)
+  def word_counts(translations)
+    translations.map { |locale, sections| "#{locale} #{word_count(sections.values)} words" }.join(', ')
+  end
+
+  def log_word_counts(attempt, limit, translations)
+    Rails.logger.info(
+      "[DayPlanTranslator] Route ##{@route.id}: attempt #{attempt + 1}, source #{limit} words, " \
+      "#{word_counts(translations)}"
+    )
+  end
+
+  # Asks again for just the languages that ran long, saying where the words are.
+  def shorten_message(waypoints, too_long, limit)
+    languages = too_long.map do |locale, sections|
+      total = word_count(sections.values)
+      by_section = waypoints.map do |wp|
+        "section #{wp.id}: #{word_count([wp.notes[@source_locale]])} -> #{word_count([sections.fetch(wp.id)])}"
+      end
+
+      "- #{LANGUAGE_NAMES[locale]}: #{total} words, #{total - limit} more than allowed. " \
+        "Words by section, source -> yours: #{by_section.join('; ')}."
+    end
+
+    <<~MESSAGE
+      These translations are longer than the #{limit}-word source, which they must not exceed:
+
+      #{languages.join("\n")}
+
+      Shorten them as described under "Length: hard ceiling", aiming for about #{(limit * RETRY_TARGET).floor} words each and keeping every fact, name, date and figure. Reply with only these languages, complete, in the same format: each "=== Language ===" line followed by every section marker and its text.
+    MESSAGE
+  end
+
+  def post_message(messages)
     request = Net::HTTP::Post.new(API_URL)
     request['Content-Type']      = 'application/json'
     request['x-api-key']         = ENV.fetch('ANTHROPIC_API_KEY')
@@ -199,7 +267,8 @@ class DayPlanTranslator
     request.body = {
       model: MODEL,
       max_tokens: MAX_TOKENS,
-      messages: [{ role: 'user', content: prompt }]
+      output_config: { effort: EFFORT },
+      messages: messages
     }.to_json
 
     http = Net::HTTP.new(API_URL.host, API_URL.port)
@@ -217,28 +286,30 @@ class DayPlanTranslator
     JSON.parse(response.body, symbolize_names: true)
   end
 
-  def parse_response(response, target_locales, waypoint_ids)
+  # @param settled [Array<String>] locales that already fit, ignored if sent again
+  def parse_response(response, target_locales, waypoint_ids, settled: [])
     # A reply cut off at max_tokens still has valid headers, so without this
     # check a truncated translation would be saved as if it were complete.
     unless response[:stop_reason] == 'end_turn'
       raise TranslationError, "Incomplete response from Anthropic API (stop_reason: #{response[:stop_reason].inspect})"
     end
 
-    content = response.dig(:content, 0, :text)
+    # A reply can open with blocks that aren't text, such as the model's thinking.
+    content = Array(response[:content]).select { |block| block[:type] == 'text' }.pluck(:text).join
     raise TranslationError, 'Empty response from Anthropic API' if content.blank?
 
-    parse_languages(content, target_locales).to_h do |locale, body|
+    parse_languages(content, target_locales, settled).to_h do |locale, body|
       [locale, parse_sections(body, locale, waypoint_ids)]
     end
   rescue TranslationError
     # The error only names what is missing; the reply shows why, and it is gone
     # once this raises.
-    Rails.logger.error("[DayPlanTranslator] Route ##{@route.id}: rejected reply:\n#{content}") if content
+    Rails.logger.error("[DayPlanTranslator] Route ##{@route.id}: rejected reply:\n#{content}") if content.present?
     raise
   end
 
   # @return [Hash{String => String}] each language's block keyed by locale
-  def parse_languages(content, target_locales)
+  def parse_languages(content, target_locales, settled)
     preamble, *parts = content.gsub("\r\n", "\n").split(LANGUAGE_HEADER, -1)
 
     if preamble.present?
@@ -253,6 +324,8 @@ class DayPlanTranslator
       sections[locale] = body.strip
     end
 
+    # Asked to shorten one language, the model sometimes repeats the others too.
+    result = result.except(*settled)
     return result if result.keys.sort == target_locales.sort
 
     raise TranslationError,

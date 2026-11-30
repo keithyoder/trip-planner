@@ -77,7 +77,7 @@ No queue backend is configured, so ActiveJob uses its in-process `async` adapter
 
 ### Day plans
 
-Notes live per locale on each waypoint (`waypoints.notes`). `DayPlanGenerator` writes a route's plan, `DayPlanCondenser` shortens the notes to a day-wide word target, and `DayPlanTranslator` translates all of a route's notes in one request.
+Notes live per locale on each waypoint (`waypoints.notes`). `DayPlanGenerator` writes a route's plan, `DayPlanCondenser` shortens the notes to a day-wide word target, and `DayPlanTranslator` translates all of a route's notes in one request. A translation with more words than its source is sent back to be shortened, up to three times; if it still doesn't fit, nothing is saved.
 
 - `DayPlanCondenserJob` **always clears the other two locales** of what it condenses, so running it with `source_locale: 'pt'` deletes en and es. To keep them, call the service with `clear_other_locales: false`.
 - `TranslateRouteJob` translates from English and clears es/pt notes on waypoints that have no English notes.
