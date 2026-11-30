@@ -420,28 +420,19 @@ pt:
     hourly_chart_title: "Temperatura horária estimada"
     hourly_chart_note: "Modelado a partir das normais climáticas usando geometria solar"
   surface_types:
-    asphalt: Asfalto
     paved: Pavimentado
-    unpaved: Não pavimentado
-    gravel: Cascalho
     dirt: Terra
-    ground: Solo
     unknown: Desconhecido
     water: Água
-    paving_stones: Paralelepípedos
-    concrete: Concreto
     sand: Areia
     grass: Grama
     cobblestone: Calçamento
     ice: Gelo
     snow: Neve
-    compacted_gravel: Cascalho compactado
-    fine_gravel: Cascalho fino
     metal: Metal
     wood: Madeira
     woodchips: Cavacos de madeira
     grass_paver: Piso grama
-    sett: Paralelepípedos
     hiking: Trilha
     rail: Trem
     bus: Ônibus

@@ -197,7 +197,7 @@ module Renderer
         @surface_segments ||= (@route.surfaces&.dig('values') || []).filter_map do |start_idx, end_idx, code|
           next if start_idx.nil? || end_idx.nil? || start_idx >= end_idx
 
-          surface_type = Routes::SurfaceProfile::SURFACE_TYPES.key(code)
+          surface_type = Routes::SurfaceProfile.surface_group(code)
           { range: (start_idx..end_idx), color: Renderer::SurfaceStyling.color_for(surface_type) }
         end
       end

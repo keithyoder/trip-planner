@@ -415,28 +415,19 @@ es:
     hourly_chart_title: "Temperatura horaria estimada"
     hourly_chart_note: "Estimado a partir de normales climáticas usando la posición del sol"
   surface_types:
-    asphalt: Asfalto
     paved: Pavimentado
-    unpaved: Sin pavimentar
-    gravel: Grava
-    dirt: Tierra
-    ground: Suelo
+    dirt: Ripio
     unknown: Desconocido
     water: Agua
-    paving_stones: Adoquines
-    concrete: Concreto
     sand: Arena
     grass: Césped
     cobblestone: Empedrado
     ice: Hielo
     snow: Nieve
-    compacted_gravel: Grava compactada
-    fine_gravel: Grava fina
     metal: Metal
     wood: Madera
     woodchips: Astillas de madera
     grass_paver: Adoquín con césped
-    sett: Adoquín
     hiking: Sendero
     rail: Tren
     bus: Autobús

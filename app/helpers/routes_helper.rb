@@ -8,6 +8,15 @@ module RoutesHelper
     end
   end
 
+  # The route map's coloured line, with each surface already named in the
+  # reader's language for its legend and tooltips.
+  def surface_segments_json(route)
+    route.surface_segments.map do |segment|
+      { surface_type: segment.surface_type, category: segment.category,
+        label: Routes::SurfaceProfile.surface_name(segment.surface_type), points: segment.points }
+    end.to_json
+  end
+
   def elevation_chart(route)
     elevations = route.elevations
     y_min = [0, elevations.map { |e| e.elevation.round(0) }.min || 0].min

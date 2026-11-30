@@ -245,4 +245,4 @@ main.main.wrap
               li
                 div
                   strong = t('follow.road')
-                  span = t('follow.road_val', surface: follow_surface(top.surface_type), percent: top.percent.round)
+                  span = t('follow.road_val', surface: Routes::SurfaceProfile.surface_name(top.surface_type), percent: top.percent.round)

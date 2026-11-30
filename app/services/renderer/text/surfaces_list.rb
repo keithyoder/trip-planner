@@ -3,10 +3,9 @@
 
 module Renderer
   module Text
-    # Simple list, one surface type per row: colored name (water = blue,
-    # asphalt/paved = near-black, unpaved/gravel/dirt = brown, unknown =
-    # gray -- see Renderer::SurfaceStyling) with percent and distance
-    # below in smaller gray text.
+    # Simple list, one surface per row: colored name (water = blue, paved =
+    # near-black, dirt = brown, unknown = gray -- see Renderer::SurfaceStyling)
+    # with percent and distance below in smaller gray text.
     class SurfacesList
       include Renderer::Text::DrawingPrimitives
 
@@ -32,7 +31,7 @@ module Renderer
 
         surfaces.each do |s|
           color = Renderer::SurfaceStyling.color_for(s.surface_type)
-          name = translated_surface_name(s.surface_type)
+          name = Routes::SurfaceProfile.surface_name(s.surface_type, locale: @locale)
           detail = "#{s.percent.round}% \u00B7 #{formatted_distance_value(s.distance)}"
 
           pdf.fill_color(color)
@@ -45,18 +44,6 @@ module Renderer
 
         pdf.fill_color('000000')
         y
-      end
-
-      private
-
-      # Translates a surface_type (e.g. :paving_stones) via a
-      # surface_types.* locale key -- falls back to the humanized English
-      # value if that key doesn't exist yet in your locale files, so this
-      # never breaks even before you've added translations.
-      def translated_surface_name(surface_type)
-        key = surface_type.to_s.downcase
-        fallback = key.tr('_', ' ').capitalize
-        I18n.t("surface_types.#{key}", default: fallback, locale: @locale)
       end
     end
   end

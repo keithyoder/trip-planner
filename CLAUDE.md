@@ -87,7 +87,7 @@ Notes live per locale on each waypoint (`waypoints.notes`). `DayPlanGenerator` w
 
 Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per trip and per boundary (for Brazil, one state at a time), into `coverage_features`. Nothing fetches on its own: the route page and the printed map only read what is stored.
 
-- The printed map's route band (`RouteSignal`) shows signal only where at least 80% of the surrounding 1 km is covered (`SignalSmoother`).
+- The printed map's route band (`RouteSignal`) shows signal only where at least 85% of the surrounding 1 km is covered (`SignalSmoother`).
 - "No data" is decided per country. A Brazilian state that was never fetched prints as **no signal** once any other state has data.
 - Claro Brazil publishes three signal levels (-88, -98, -110 dBm). The level is not stored, so the weakest counts as coverage and the map is optimistic.
 - The Brazil fetcher only warns, or says nothing, when a request fails. Check the coverage after a run.
