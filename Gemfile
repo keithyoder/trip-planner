@@ -14,7 +14,6 @@ gem 'capistrano-passenger', require: false
 gem 'capistrano-rails', require: false
 gem 'capistrano-rbenv', require: false
 gem 'chartkick'
-gem 'connection_pool', '~> 2.4.0'
 gem 'cssbundling-rails'
 gem 'devise'
 gem 'dotenv-rails'
@@ -35,7 +34,9 @@ gem 'puma'
 gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 gem 'rails-i18n'
 gem 'redcarpet'
-gem 'redis', '~> 5.0'
+# Held below 6: redis 6 is only tested against Redis 7.2 and newer, and the
+# server runs 7.0.
+gem 'redis', '~> 5.4'
 gem 'rgeo-geojson'
 gem 'rubocop'
 gem 'sassc-rails'
