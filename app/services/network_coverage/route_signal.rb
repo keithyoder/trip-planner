@@ -4,6 +4,7 @@ module NetworkCoverage
   # Splits a route's own line into consecutive stretches with and without mobile
   # signal, for the coloured route band on the printed map. Measured on the road
   # itself, so a gap is a gap however wide the carrier's coverage is beside it.
+  # Patchy coverage shows as no signal (see NetworkCoverage::SignalSmoother).
   #
   # :no_data is kept apart from :no_signal: it marks road where coverage was
   # never fetched, either because there is no source for the country or because
@@ -19,50 +20,24 @@ module NetworkCoverage
 
     # How far apart, at most, the points tested along the road are.
     SAMPLE_METERS = 200
-    # A shorter loss of signal is drawn as signal: patchy coverage would
-    # otherwise turn the line into stripes too small to read on paper.
-    MIN_GAP_KM = 1.0
 
     # @param samples [Array<Array(Float, Float, Symbol)>] lon, lat and status of
     #   each point along the road, in order. A point's status holds up to the next.
     # @return [Array<Stretch>] each ending on the point the next one starts from
     def self.stretches_from(samples)
-      runs = samples.chunk_while { |a, b| a[2] == b[2] }.to_a
+      pieces = samples.each_cons(2).zip(SignalSmoother.new(samples).statuses)
 
-      stretches = runs.each_with_index.map do |run, i|
-        points = run + Array(runs[i + 1]&.first(1))
-        Stretch.new(status: run.first[2], coordinates: points.map { |lon, lat, _| [lon, lat] })
-      end
-
-      merge_neighbours(fill_short_gaps(stretches)).select { |stretch| stretch.coordinates.size > 1 }
+      pieces.chunk_while { |(_, a), (_, b)| a == b }.map { |run| stretch_of(run) }
     end
 
-    # Only a gap with signal on every side of it is filled: next to road with no
-    # data, calling it covered would be a guess.
-    def self.fill_short_gaps(stretches)
-      stretches.each_with_index.map do |stretch, i|
-        neighbours = [(stretches[i - 1] if i.positive?), stretches[i + 1]].compact
-        short = stretch.status == :no_signal && length_km(stretch.coordinates) < MIN_GAP_KM
-        next stretch unless short && neighbours.any? && neighbours.all? { |n| n.status == :signal }
-
-        Stretch.new(status: :signal, coordinates: stretch.coordinates)
-      end
+    # @param run [Array] neighbouring pieces of road sharing a status, each as
+    #   [[from, to], status]
+    def self.stretch_of(run)
+      points = [run.first[0][0]] + run.map { |(_, to), _| to }
+      Stretch.new(status: run.first[1], coordinates: points.map { |lon, lat, _| [lon, lat] })
     end
 
-    def self.merge_neighbours(stretches)
-      stretches.chunk_while { |a, b| a.status == b.status }.map do |same|
-        coordinates = same.first.coordinates + same.drop(1).flat_map { |stretch| stretch.coordinates.drop(1) }
-        Stretch.new(status: same.first.status, coordinates: coordinates)
-      end
-    end
-
-    def self.length_km(coordinates)
-      coordinates.each_cons(2).sum do |(lon1, lat1), (lon2, lat2)|
-        Renderer::Map::PageGeometry.haversine_km(lat1, lon1, lat2, lon2)
-      end
-    end
-
-    private_class_method :fill_short_gaps, :merge_neighbours, :length_km
+    private_class_method :stretch_of
 
     def initialize(route)
       @route = route
