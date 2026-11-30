@@ -36,7 +36,7 @@ gem 'rails-i18n'
 gem 'redcarpet'
 # Held below 6: redis 6 is only tested against Redis 7.2 and newer, and the
 # server runs 7.0.
-gem 'redis', '~> 5.4'
+gem 'redis', '~> 6.1'
 gem 'rgeo-geojson'
 gem 'rubocop'
 gem 'sassc-rails'
