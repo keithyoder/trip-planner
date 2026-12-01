@@ -571,3 +571,15 @@ es:
     subtitle: "El diario del viaje y el seguimiento en vivo son para quienes fueron invitados."
     hint: "Usa la cuenta de Google a la que llegó tu invitación."
     error_title: "No pudimos iniciar tu sesión."
+  planner:
+    nav:
+      label: "Principal"
+      overview: "Resumen"
+      routes: "Rutas"
+      trip_log: "Bitácora"
+      more: "Más"
+      waypoints: "Puntos"
+      budget: "Presupuesto"
+      currencies: "Monedas"
+      live: "Panel en vivo"
+      all_trips: "Todos los viajes"

@@ -575,3 +575,15 @@ en:
     subtitle: "The trip diary and live tracking are for invited people."
     hint: "Use the Google account your invitation was sent to."
     error_title: "We couldn't log you in."
+  planner:
+    nav:
+      label: "Main"
+      overview: "Overview"
+      routes: "Routes"
+      trip_log: "Trip log"
+      more: "More"
+      waypoints: "Waypoints"
+      budget: "Budget"
+      currencies: "Currencies"
+      live: "Live dashboard"
+      all_trips: "All trips"

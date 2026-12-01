@@ -576,3 +576,15 @@ pt:
     subtitle: "O diário da viagem e o rastreio ao vivo são para quem foi convidado."
     hint: "Use a conta Google que recebeu o convite."
     error_title: "Não foi possível entrar."
+  planner:
+    nav:
+      label: "Principal"
+      overview: "Visão geral"
+      routes: "Rotas"
+      trip_log: "Diário"
+      more: "Mais"
+      waypoints: "Pontos"
+      budget: "Orçamento"
+      currencies: "Moedas"
+      live: "Painel ao vivo"
+      all_trips: "Todas as viagens"
