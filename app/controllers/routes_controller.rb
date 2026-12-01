@@ -32,6 +32,7 @@ class RoutesController < ApplicationController # rubocop:disable Metrics/ClassLe
     set_route_for_show
     set_adjacent_route_ids
     set_date_range
+    @summary = DaySummaryPresenter.new(@route) if DaySummaryPresenter.available?(@route)
     schedule_weather_fetch_if_needed
   end
 

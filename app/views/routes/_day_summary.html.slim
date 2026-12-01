@@ -1,0 +1,43 @@
+/ How far and how long the day is, and the drive against daylight.
+.card.shadow-sm.day-summary.mb-4.d-print-none
+  .card-body
+    .row.g-3
+      .col-lg-5.day-summary-stats
+        .day-summary-totals
+          div
+            span.visually-hidden = t('routes.show.distance')
+            strong = format_distance(summary.sequence.distance, decimals: 1)
+          div
+            strong = follow_duration(summary.total_minutes)
+            |  
+            span.text-muted.small = t('routes.show.total')
+        ul.day-summary-parts
+          - summary.parts.each do |part|
+            li class="is-#{part.key}" title=t("routes.show.#{part.key}_time")
+              i.bi class=part.icon aria-hidden="true"
+              span.visually-hidden = t("routes.show.#{part.key}_time")
+              = follow_duration(part.minutes)
+
+      - sun = summary.sun
+      - if sun
+        .col-lg-7.day-summary-sun
+          .day-summary-drive
+            span
+              = "#{t('routes.show.leave')} "
+              strong = follow_clock(sun.driving_from)
+            span
+              = "#{t('routes.show.arrive')} "
+              strong = follow_clock(sun.arrival_local)
+          / The times are all written out around it, so the bar is decoration to a screen reader.
+          .daybar aria-hidden="true"
+            span.daybar-twilight style=summary.span(sun.dawn, sun.dusk)
+            span.daybar-day style=summary.span(sun.sunrise, sun.sunset)
+            span.daybar-drive style=summary.span(sun.driving_from, sun.driving_to)
+            span.daybar-noon style=summary.mark(sun.noon)
+          dl.day-summary-events
+            - [['dawn', 'bi-moon-stars', sun.dawn], ['sunrise', 'bi-sunrise', sun.sunrise], ['noon', 'bi-sun', sun.noon], ['sunset', 'bi-sunset', sun.sunset_local], ['dusk', 'bi-moon', sun.dusk_local]].each do |key, icon, time|
+              div class="is-#{key}"
+                dt
+                  i.bi class=icon aria-hidden="true"
+                  span = t("routes.show.#{key}")
+                dd = follow_time(time)

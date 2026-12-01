@@ -238,6 +238,10 @@ es:
       skip_route: "Omitir"
       skip_route_confirm: "¿Marcar esta ruta como omitida? Esto no se puede deshacer desde aquí."
     show:
+      total: "en total"
+      leave: "Salida"
+      arrive: "Llegada"
+      noon: "Mediodía"
       route_details: "Detalles de la ruta"
       day_plan_pdf: "PDF del plan del día"
       day_plan_pdf_failed: "No se pudo crear el PDF del plan del día: %{error}"
