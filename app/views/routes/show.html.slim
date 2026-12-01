@@ -48,45 +48,8 @@
       |  ·  
       = format_duration(@route.route_sequence.driving_duration)
 
-  / Solar information banner
-  .row.mb-4.d-print-none
-    .col-12
-      .card.shadow-sm.bg-dark.text-white
-        .card-body.py-2
-          .row.g-2.text-center
-            .col-6.col-md.border-end.border-secondary
-              .d-flex.align-items-center.justify-content-center.gap-2
-                i.bi.bi-moon-stars.text-info
-                div.text-start
-                  small.text-white-50.d-block = t('routes.show.dawn')
-                  strong.d-block = @route.waypoint_start.solar_position(@route.route_sequence.date).dawn.strftime("%H:%M")
-            .col-6.col-md.border-end.border-secondary
-              .d-flex.align-items-center.justify-content-center.gap-2
-                i.bi.bi-sunrise.text-warning
-                div.text-start
-                  small.text-white-50.d-block = t('routes.show.sunrise')
-                  strong.d-block = @route.waypoint_start.solar_position(@route.route_sequence.date).sunrise.strftime("%H:%M")
-            .col-6.col-md.border-end.border-secondary
-              .d-flex.align-items-center.justify-content-center.gap-2
-                i.bi.bi-sunset.text-orange
-                div.text-start
-                  small.text-white-50.d-block = t('routes.show.sunset')
-                  strong.d-block = @route.waypoint_end.solar_position(@route.route_sequence.date).sunset.strftime("%H:%M")
-            .col-6.col-md.border-end.border-secondary
-              .d-flex.align-items-center.justify-content-center.gap-2
-                i.bi.bi-moon.text-primary
-                div.text-start
-                  small.text-white-50.d-block = t('routes.show.dusk')
-                  strong.d-block = @route.waypoint_end.solar_position(@route.route_sequence.date).dusk.strftime("%H:%M")
-            .col-12.col-md
-              .d-flex.align-items-center.justify-content-center.gap-2
-                i.bi.bi-sun.text-warning
-                div.text-start
-                  small.text-white-50.d-block = t('routes.show.day_plan')
-                  strong.d-block = humanize(@route.waypoint_start.solar_position(@route.route_sequence.date).day_length)
-
-  .d-print-none
-    = render 'route_stats', route_sequence: @route.route_sequence
+  - if @summary
+    = render 'day_summary', summary: @summary
 
   / Map and content
   .row.g-4.mb-4

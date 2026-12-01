@@ -238,6 +238,10 @@ en:
       skip_route: "Skip"
       skip_route_confirm: "Mark this route as skipped? This can't be undone from here."
     show:
+      total: "total"
+      leave: "Leave"
+      arrive: "Arrive"
+      noon: "Noon"
       route_details: "Route Details"
       day_plan_pdf: "Day plan PDF"
       day_plan_pdf_failed: "Could not create the day plan PDF: %{error}"

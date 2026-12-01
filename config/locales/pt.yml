@@ -238,6 +238,10 @@ pt:
       skip_route: "Pular"
       skip_route_confirm: "Marcar esta rota como pulada? Isso não pode ser desfeito por aqui."
     show:
+      total: "no total"
+      leave: "Saída"
+      arrive: "Chegada"
+      noon: "Meio-dia"
       route_details: "Detalhes da rota"
       day_plan_pdf: "PDF do plano do dia"
       day_plan_pdf_failed: "Não foi possível criar o PDF do plano do dia: %{error}"
