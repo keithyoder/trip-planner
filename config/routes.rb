@@ -33,6 +33,9 @@ Rails.application.routes.draw do
   resources :trips do
     resources :waypoints
     resources :routes do
+      collection do
+        get :on_date
+      end
       member do
         get :network_coverage
         get :day_plan_pdf

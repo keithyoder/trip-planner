@@ -1,0 +1,7 @@
+/ A date as a calendar tile that opens a date picker. Choosing a date visits
+  url?date=YYYY-MM-DD. min and max (optional) limit what can be chosen.
+.date-tile data-controller="date-picker" data-date-picker-url-value=url
+  span.date-tile-month = l(date, format: '%b')
+  span.date-tile-day = date.day
+  span.date-tile-weekday = l(date, format: '%a')
+  input.date-tile-input type="date" value=date.iso8601 min=local_assigns[:min]&.iso8601 max=local_assigns[:max]&.iso8601 aria-label="#{t('common.choose_date')}: #{l(date, format: :day_plan)}" data-date-picker-target="input" data-action="click->date-picker#open change->date-picker#go"

@@ -4,37 +4,41 @@
 
 import { application } from "./application"
 
+import ClampController from "./clamp_controller"
+application.register("clamp", ClampController)
+
+import ClipboardController from "./clipboard_controller"
+application.register("clipboard", ClipboardController)
+
+import DatePickerController from "./date_picker_controller"
+application.register("date-picker", DatePickerController)
+
+import DirectionsController from "./directions_controller"
+application.register("directions", DirectionsController)
+
+import FollowMapController from "./follow_map_controller"
+application.register("follow-map", FollowMapController)
+
 import HelloController from "./hello_controller"
 application.register("hello", HelloController)
 
 import MapsController from "./maps_controller"
 application.register("maps", MapsController)
 
-import RoutesController from "./routes_controller"
-application.register("routes", RoutesController)
-
-import DirectionsController from "./directions_controller"
-application.register("directions", DirectionsController)
-
-import WaypointsController from "./waypoints_controller"
-application.register("waypoints", WaypointsController)
-
 import OverpassMapController from "./overpass_map_controller"
 application.register("overpass-map", OverpassMapController)
-
-import WaypointNotesController from "./waypoint_notes_controller"
-application.register("waypoint-notes", WaypointNotesController)
-
-import ClipboardController from "./clipboard_controller"
-application.register("clipboard", ClipboardController)
 
 import PanelToggleController from "./panel_toggle_controller"
 application.register("panel-toggle", PanelToggleController)
 
+import RoutesController from "./routes_controller"
+application.register("routes", RoutesController)
+
 import TripLogsController from "./trip_logs_controller"
 application.register("trip-logs", TripLogsController)
-import FollowMapController from "./follow_map_controller"
-application.register("follow-map", FollowMapController)
 
-import ClampController from "./clamp_controller"
-application.register("clamp", ClampController)
+import WaypointNotesController from "./waypoint_notes_controller"
+application.register("waypoint-notes", WaypointNotesController)
+
+import WaypointsController from "./waypoints_controller"
+application.register("waypoints", WaypointsController)
