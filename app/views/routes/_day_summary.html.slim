@@ -16,7 +16,9 @@
             li class="is-#{part.key}" title=t("routes.show.#{part.key}_time")
               i.bi class=part.icon aria-hidden="true"
               span.visually-hidden = t("routes.show.#{part.key}_time")
-              = follow_duration(part.minutes)
+              span.day-summary-time = follow_duration(part.minutes)
+              - if part.meters
+                span.day-summary-distance = format_distance(Units::Distance.new(part.meters), decimals: 1)
 
       - sun = summary.sun
       - if sun
