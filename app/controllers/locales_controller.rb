@@ -17,7 +17,8 @@ class LocalesController < ApplicationController
 
     if I18n.available_locales.include?(locale)
       cookies[:locale] = { value: locale.to_s, expires: 1.year.from_now }
-      redirect_back(fallback_location: root_path, notice: "Locale changed to #{locale}")
+      # No message: the page comes back in the new language, which says it.
+      redirect_back(fallback_location: root_path)
     else
       redirect_back(fallback_location: root_path, alert: 'Invalid locale')
     end

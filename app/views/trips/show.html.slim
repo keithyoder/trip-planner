@@ -1,34 +1,21 @@
 .container-fluid.py-4
-  / Flash notice
-  - if notice
-    .alert.alert-success.alert-dismissible.fade.show role="alert"
-      = notice
-      button.btn-close type="button" data-bs-dismiss="alert" aria-label="Close"
 
-  .row
-    .col-12
-      / Trip header with title, status, and actions
-      .d-flex.justify-content-between.align-items-center.mb-4.flex-wrap.gap-3
-        div
-          .d-flex.align-items-center.gap-2.mb-1
-            h1.display-5.fw-bold.mb-0 = @trip.name || t('trips.show.trip_details')
-            = status_badge(@trip.status)
-          - if @trip.start_on
-            p.text-muted.mb-0 = t('trips.show.starting_on', date: l(@trip.start_on, format: :long))
-
-        .d-flex.gap-2.flex-wrap
-          - if @trip.planning?
-            = button_to trip_path(@trip), method: :patch, params: { trip: { status: 'in_progress' } }, class: 'btn btn-success', form: { data: { turbo_confirm: t('trips.show.start_trip_confirm') } } do
-              i.bi.bi-play-fill.me-2
-              = t('trips.show.start_trip')
-          - elsif @trip.in_progress?
-            = button_to trip_path(@trip), method: :patch, params: { trip: { status: 'completed' } }, class: 'btn btn-outline-primary', form: { data: { turbo_confirm: t('trips.show.complete_trip_confirm') } } do
-              i.bi.bi-check-circle.me-2
-              = t('trips.show.complete_trip')
-
-          = link_to edit_trip_path(@trip), class: "btn btn-outline-primary" do
-            i.bi.bi-pencil.me-2
-            = t('trips.show.edit_trip')
+  - if @trip.planning?
+    - content_for :page_action do
+      = button_to trip_path(@trip), method: :patch, params: { trip: { status: 'in_progress' } }, class: 'btn btn-success', form: { data: { turbo_confirm: t('trips.show.start_trip_confirm') } } do
+        i.bi.bi-play-fill.me-2
+        = t('trips.show.start_trip')
+  - elsif @trip.in_progress?
+    - content_for :page_action do
+      = button_to trip_path(@trip), method: :patch, params: { trip: { status: 'completed' } }, class: 'btn btn-outline-primary', form: { data: { turbo_confirm: t('trips.show.complete_trip_confirm') } } do
+        i.bi.bi-check-circle.me-2
+        = t('trips.show.complete_trip')
+  - content_for :page_menu do
+    li
+      = link_to edit_trip_path(@trip), class: "dropdown-item" do
+        i.bi.bi-pencil.me-2
+        = t('trips.show.edit_trip')
+  = render 'shared/page_header', title: @trip.name || t('trips.show.trip_details'), badge: status_badge(@trip.status), subtitle: (t('trips.show.starting_on', date: l(@trip.start_on, format: :long)) if @trip.start_on)
 
   .row.g-4
     / Map section - takes full width on mobile, 8 cols on larger screens
@@ -67,23 +54,3 @@
           .card-body
             = link_to trip_route_path(@trip, @trip.current_route), class: "text-decoration-none" do
               strong = "#{@trip.current_route.waypoint_start.name} → #{@trip.current_route.waypoint_end.name}"
-
-/ Optional: Add custom styles
-css:
-  .card {
-    border-radius: 0.5rem;
-  }
-
-  .card-header {
-    padding: 1rem 1.25rem;
-  }
-
-  #routescontainer {
-    border-radius: 0 0 0.5rem 0.5rem;
-  }
-
-  @media (max-width: 991px) {
-    #routescontainer {
-      height: 400px !important;
-    }
-  }

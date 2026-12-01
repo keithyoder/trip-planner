@@ -5,21 +5,16 @@
 - current_currency = @budget.currency.to_s.upcase
 
 .container-fluid.py-4
-  .row.mb-4.align-items-center
-    .col
-      h1.h3.fw-light
-        | #{@trip.name}
-        span.text-muted.ms-2.fs-6 = t('budget.title')
-
-    / Currency selector
-    .col-auto
-      form.d-flex.align-items-center.gap-2 method="get"
-        label.small.text-muted.mb-0 for="currency"
-          = t('budget.select_currency')
-        select.form-select.form-select-sm name="currency" id="currency" onchange="this.form.submit()"
-          - %w[BRL USD ARS UYU CLP BOB PEN].each do |code|
-            option value=code.downcase selected=(code == current_currency ? 'selected' : nil)
-              = code
+  / Currency selector
+  - content_for :page_action do
+    form.d-flex.align-items-center.gap-2 method="get"
+      label.small.text-muted.mb-0 for="currency"
+        = t('budget.select_currency')
+      select.form-select.form-select-sm name="currency" id="currency" onchange="this.form.submit()"
+        - %w[BRL USD ARS UYU CLP BOB PEN].each do |code|
+          option value=code.downcase selected=(code == current_currency ? 'selected' : nil)
+            = code
+  = render 'shared/page_header', title: t('budget.title'), subtitle: @trip.name
 
   / Summary cards
   .row.g-3.mb-4
@@ -69,33 +64,34 @@
 
           / Line items — collapsed by default
           div id=collapse_id class="collapse"
-            table.table.table-sm.table-borderless.mb-0.mt-1
-              thead
-                tr.text-muted.small.text-uppercase
-                  th.ps-0 = t('budget.columns.description')
-                  th = t('budget.columns.country')
-                  th.text-end = t('budget.columns.local_amount')
-                  th.text-end = t('budget.columns.amount', currency: current_currency)
-              tbody
-                - items.each do |item|
-                  - wp = item.waypoint
-                  tr
-                    td.ps-0
-                      - if item.waypoint
-                        span.text-muted.small.me-1
-                          = t("waypoint.#{item.waypoint.waypoint_type}", default: item.waypoint.waypoint_type&.humanize)
-                        = link_to item.description, trip_waypoint_path(@trip, item.waypoint), class: 'text-decoration-none'
-                      - else
-                        span.text-muted.small.me-1
-                          = t("budget.category.#{item.category}", default: item.category.to_s.humanize)
-                        span = item.description
-                    td.text-muted.small = item.country
-                    td.text-end.text-muted.small = item.amount.format
-                    td.text-end.fw-medium = item.amount.exchange_to(@budget.currency).format
-              tfoot
-                tr.border-top
-                  td.ps-0.fw-semibold.text-end colspan="3" = t('budget.subtotal')
-                  td.text-end.fw-semibold = amount.format
+            .table-responsive
+              table.table.table-sm.table-borderless.small.mb-0.mt-1
+                thead
+                  tr.text-muted.small.text-uppercase
+                    th.ps-0 = t('budget.columns.description')
+                    th = t('budget.columns.country')
+                    th.text-end = t('budget.columns.local_amount')
+                    th.text-end = t('budget.columns.amount', currency: current_currency)
+                tbody
+                  - items.each do |item|
+                    - wp = item.waypoint
+                    tr
+                      td.ps-0
+                        - if item.waypoint
+                          span.text-muted.small.me-1
+                            = t("waypoint.#{item.waypoint.waypoint_type}", default: item.waypoint.waypoint_type&.humanize)
+                          = link_to item.description, trip_waypoint_path(@trip, item.waypoint), class: 'text-decoration-none'
+                        - else
+                          span.text-muted.small.me-1
+                            = t("budget.category.#{item.category}", default: item.category.to_s.humanize)
+                          span = item.description
+                      td.text-muted.small = item.country
+                      td.text-end.text-muted.small = item.amount.format
+                      td.text-end.fw-medium = item.amount.exchange_to(@budget.currency).format
+                tfoot
+                  tr.border-top
+                    td.ps-0.fw-semibold.text-end colspan="3" = t('budget.subtotal')
+                    td.text-end.fw-semibold = amount.format
 
   / Footer: currency note
   .text-muted.small.mt-3.text-end

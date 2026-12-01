@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_122259) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "ltree"
   enable_extension "pg_catalog.plpgsql"
@@ -402,13 +402,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
               (route_waypoints.route_length * route_waypoints.fraction) AS distance_along_route,
               ((route_waypoints.route_length * route_waypoints.fraction) - lag((route_waypoints.route_length * route_waypoints.fraction), 1, (0.0)::double precision) OVER (PARTITION BY route_waypoints.route_id ORDER BY route_waypoints.sequence)) AS segment_distance
              FROM route_waypoints
-          ), trip_totals AS (
+          ), waypoint_legs AS (
            SELECT leg_distances.waypoint_id,
-              leg_distances.trip_id,
               leg_distances.sequence,
-              leg_distances.segment_distance,
-              sum(leg_distances.segment_distance) OVER (PARTITION BY leg_distances.trip_id ORDER BY leg_distances.sequence ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS trip_distance
+              leg_distances.trip_id,
+              sum(leg_distances.segment_distance) AS segment_distance
              FROM leg_distances
+            GROUP BY leg_distances.waypoint_id, leg_distances.sequence, leg_distances.trip_id
+          ), trip_totals AS (
+           SELECT waypoint_legs.waypoint_id,
+              waypoint_legs.trip_id,
+              waypoint_legs.sequence,
+              waypoint_legs.segment_distance,
+              sum(waypoint_legs.segment_distance) OVER (PARTITION BY waypoint_legs.trip_id ORDER BY waypoint_legs.sequence ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS trip_distance
+             FROM waypoint_legs
           )
    SELECT w.id,
       w.name,

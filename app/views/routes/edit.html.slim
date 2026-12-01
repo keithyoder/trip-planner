@@ -1,11 +1,5 @@
-h1 = t('.title')
-/ Flash notice
-- if notice
-  .alert.alert-success.alert-dismissible.fade.show role="alert"
-    = notice
-    button.btn-close type="button" data-bs-dismiss="alert" aria-label="Close"
-
-.container[style="max-width: 800px;"]
+.container.py-4[style="max-width: 800px;"]
+  = render 'shared/page_header', title: t('.title'), subtitle: "#{@route.waypoint_start.name} → #{@route.waypoint_end.name}"
   = render 'form', route: @route
 
   br

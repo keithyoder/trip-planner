@@ -1,0 +1,8 @@
+/ Rendered once by the layout, so no page can forget to show a message.
+- if notice.present? || alert.present?
+  .container-fluid.pt-3.d-print-none
+    - { 'success' => notice, 'danger' => alert }.each do |kind, message|
+      - next if message.blank?
+      .alert.alert-dismissible.fade.show.mb-0 class="alert-#{kind}" role="alert"
+        = message
+        button.btn-close type="button" data-bs-dismiss="alert" aria-label=t('common.close')

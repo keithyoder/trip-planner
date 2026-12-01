@@ -1,20 +1,13 @@
 .container.py-4
   .row.justify-content-center
     .col-lg-8.col-xl-7
-      / Header
-      .mb-4
-        h1.display-6.fw-bold.mb-1
-          i.bi.bi-geo-alt-fill.me-2
-          | Edit Waypoint
-        p.text-muted.mb-0 Update waypoint details
+      - content_for :page_action do
+        = link_to [@trip, @waypoint], class: "btn btn-outline-primary" do
+          i.bi.bi-eye.me-2
+          = t('.view')
+      = render 'shared/page_header', title: t('.title'), subtitle: t('.subtitle'), icon: 'bi-geo-alt-fill'
       
       / Form card
       .card.shadow-sm
         .card-body.p-4
           = render "form", waypoint: @waypoint
-      
-      / Quick actions
-      .d-flex.gap-2.mt-3
-        = link_to [@trip, @waypoint], class: "btn btn-outline-primary" do
-          i.bi.bi-eye.me-2
-          | View Waypoint

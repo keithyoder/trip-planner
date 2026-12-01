@@ -1,8 +1,8 @@
 <div class="container mt-4">
   <div class="row">
     <div class="col-md-8 offset-md-2">
-      <h2>Search Points of Interest</h2>
-      <p class="text-muted">Route: <%= @route.id %></p>
+      <%= render 'shared/page_header', title: t('.title'),
+                 subtitle: "#{@route.waypoint_start.name} → #{@route.waypoint_end.name}" %>
 
       <%= form_with url: trip_route_overpass_index_path(@trip, @route), method: :post, class: "mt-4" do |f| %>
         <div class="card">

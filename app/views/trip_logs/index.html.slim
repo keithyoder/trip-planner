@@ -1,14 +1,11 @@
 .container-fluid.py-3
-  .row.align-items-center.mb-3
-    .col
-      h2 = l(@date, format: :long)
-    .col-auto
-      = link_to trip_logs_path(date: @date - 1.day), class: 'btn btn-outline-secondary btn-sm' do
-        i.bi.bi-chevron-left
-        ' Previous day
-      = link_to trip_logs_path(date: @date + 1.day), class: 'btn btn-outline-secondary btn-sm ms-2' do
-        ' Next day
-        i.bi.bi-chevron-right
+  - content_for :page_previous do
+    = link_to trip_logs_path(date: @date - 1.day), class: 'btn btn-outline-secondary page-header-step', aria: { label: t('common.previous_day') } do
+      i.bi.bi-chevron-left.fs-4 aria-hidden="true"
+  - content_for :page_next do
+    = link_to trip_logs_path(date: @date + 1.day), class: 'btn btn-outline-secondary page-header-step', aria: { label: t('common.next_day') } do
+      i.bi.bi-chevron-right.fs-4 aria-hidden="true"
+  = render 'shared/page_header', title: l(@date, format: :long)
 
   .row.mb-3.g-2
     - [[t('trip_logs.index.distance'), @presenter.distance],
