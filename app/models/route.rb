@@ -33,6 +33,7 @@ class Route < ApplicationRecord
 
   validate :only_one_in_progress_route_per_trip, if: :in_progress?
   validate :only_first_non_terminal_route_editable, if: :status_changed?
+  validate :trip_must_be_in_progress, if: :status_changed?
 
   scope :bounding_box, lambda {
     select('ST_Envelope(geom::geometry) AS bounding_box, *')
@@ -194,5 +195,13 @@ class Route < ApplicationRecord
     return if actionable?
 
     errors.add(:status, 'can only change status once all earlier routes are completed or skipped')
+  end
+
+  # A day cannot be started, skipped or completed before the trip is under way.
+  # Going back to planning stays possible, to undo a mistake.
+  def trip_must_be_in_progress
+    return if planning? || trip.in_progress?
+
+    errors.add(:status, 'can only change while the trip is in progress')
   end
 end

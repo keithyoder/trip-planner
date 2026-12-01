@@ -39,9 +39,6 @@
           = link_to trip_route_overpass_index_path(@route.trip, @route), class: "btn btn-outline-secondary" do
             i.bi.bi-geo-alt.me-2
             = t('routes.show.overpass')
-          = link_to trip_routes_path(@route.trip), class: "btn btn-outline-secondary" do
-            i.bi.bi-arrow-left.me-2
-            = t('routes.show.back_to_routes')
           - if @route.geom
             / A new tab shows the browser's loading state while the PDF is drawn.
             = link_to day_plan_pdf_trip_route_path(@route.trip, @route), class: "btn btn-outline-secondary", target: "_blank", data: { turbo: false } do

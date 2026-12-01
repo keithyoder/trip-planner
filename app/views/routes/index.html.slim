@@ -11,13 +11,9 @@
         i.bi.bi-signpost-split.me-2
         = t('.title')
       p.text-muted.mb-0 = @trip.name
-    .btn-group
-      = link_to trip_path(@trip), class: "btn btn-outline-secondary" do
-        i.bi.bi-arrow-left.me-2
-        = t('.back_to_trip')
-      = link_to new_trip_route_path(@trip), class: "btn btn-primary" do
-        i.bi.bi-plus-circle.me-2
-        = t('.new_route')
+    = link_to new_trip_route_path(@trip), class: "btn btn-primary" do
+      i.bi.bi-plus-circle.me-2
+      = t('.new_route')
 
   - if @routes.any?
     .d-flex.flex-column.gap-3
@@ -57,7 +53,7 @@
                       = "#{t('.stopped_time')}: "
                       strong.text-body = format_duration(route_sequence.stopped_time)
 
-              - if route && route_sequence.actionable?
+              - if @trip.in_progress? && route && route_sequence.actionable?
                 .flex-shrink-0.d-flex.gap-2
                   - if route.planning?
                     = button_to trip_route_path(@trip, route), method: :patch, params: { route: { status: 'in_progress' } }, class: 'btn btn-sm btn-success', form: { data: { turbo_confirm: t('.start_route_confirm') } } do

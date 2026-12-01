@@ -4,8 +4,8 @@
 header.planner-header.d-print-none
   = link_to trips_path, class: 'planner-brand', title: t('planner.nav.all_trips') do
     = image_tag 'landing/avatar-128.png', alt: t('planner.nav.all_trips'), width: 36, height: 36
-  - if planner_trip
-    = link_to planner_trip.name, trip_path(planner_trip), class: 'planner-trip'
+  - if planner_page_trip
+    = link_to planner_page_trip.name, trip_path(planner_page_trip), class: 'planner-trip'
   - else
     span.planner-trip = t('landing.brand')
 

@@ -120,7 +120,7 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 
 ### Planner layout (admin pages)
 
-Every admin page uses `layouts/application`: `planner/_header` on wide screens, a bottom tab bar (`planner/_tab_bar`) below Bootstrap's `lg`. The links live in `PlannerNavHelper`; a page of no particular trip links to `Landing::CurrentTrip`. Styles are `planner.scss`, a Sprockets stylesheet (so it can use `font-path`) listed in the asset manifest. `trip.scss` and `route.scss` are bundled into every page and restyle every `.btn-group` and `.d-flex.justify-content-between` on smaller screens, so don't use those in the header or tab bar. Don't load `dashboard.css` on planner pages: it sets `body { overflow: hidden }`, which stops them scrolling.
+Every admin page uses `layouts/application`: `planner/_header` on wide screens, a bottom tab bar (`planner/_tab_bar`) below Bootstrap's `lg`. The links live in `PlannerNavHelper`; The header names a trip only on that trip's own pages; the trip log and stops link to `Landing::CurrentTrip`, and the trip list and new trip link to none. Styles are `planner.scss`, a Sprockets stylesheet (so it can use `font-path`) listed in the asset manifest. `trip.scss` and `route.scss` are bundled into every page and restyle every `.btn-group` and `.d-flex.justify-content-between` on smaller screens, so don't use those in the header or tab bar. Don't load `dashboard.css` on planner pages: it sets `body { overflow: hidden }`, which stops them scrolling.
 
 ### Public pages (landing and login)
 

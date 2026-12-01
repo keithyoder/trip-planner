@@ -44,7 +44,6 @@ en:
     minute:
       one: "minute"
       other: "minutes"
-    back: "Back"
     close: "Close"
     cancel: "Cancel"
     edit: "Edit"
@@ -148,8 +147,6 @@ en:
     edit:
       title: "Edit Trip"
       subtitle: "Update your trip details"
-      view_trip: "View Trip"
-      all_trips: "All Trips"
     form:
       errors:
         header:
@@ -174,10 +171,7 @@ en:
     show:
       trip_details: "Trip Details"
       starting_on: "Starting on %{date}"
-      trip_routes: "Trip Routes"
       edit_trip: "Edit Trip"
-      view_currencies: "View Currencies"
-      back: "Back"
       route_map: "Route Map"
       trip_information: "Trip Information"
       trip_name: "Trip Name"
@@ -199,7 +193,6 @@ en:
       current_route: "Current Route"
     currencies:
       title: "Currency Exchange Rates for %{trip_name}"
-      back_to_trip: "Back to Trip"
       no_countries: "No countries found for this trip. Add waypoints to see exchange rates."
       exchange_rates_header: "Exchange Rates (Base: %{default_currency})"
       country: "Country"
@@ -212,7 +205,6 @@ en:
     index:
       title: "Routes"
       new_route: "New Route"
-      back_to_trip: "Back to Trip"
       day: "Day"
       route: "Route"
       distance: "Distance"
@@ -227,7 +219,6 @@ en:
       skip_route_confirm: "Mark this route as skipped? This can't be undone from here."
     show:
       route_details: "Route Details"
-      back_to_routes: "Back to Routes"
       day_plan_pdf: "Day plan PDF"
       day_plan_pdf_failed: "Could not create the day plan PDF: %{error}"
       day: "Day"
