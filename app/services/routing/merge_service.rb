@@ -81,7 +81,7 @@ module Routing
         # Inject synthetic hiking surface for foot- legs with no ORS surface data.
         next unless leg.profile.start_with?('foot-') && leg.surfaces_values.empty?
 
-        leg_start   = offset + 1 # skip the shared junction point
+        leg_start   = offset # the shared junction point, so the stretch meets the one before it
         leg_end     = coordinates.size - 1
         hiking_code = Routes::SurfaceProfile::SURFACE_TYPES[:hiking]
         surfaces_values << [leg_start, leg_end, hiking_code]

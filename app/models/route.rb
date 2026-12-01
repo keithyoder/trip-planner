@@ -112,17 +112,14 @@ class Route < ApplicationRecord
   # @yield [Waypoint] the arriving waypoint for each leg
   # @return [Float] total seconds
   def leg_duration_for(preloaded_waypoints: nil, &condition)
-    return 0.0 unless segments.present?
+    sum_legs('duration', preloaded_waypoints, &condition)
+  end
 
-    arriving_wps = arriving_waypoints_for(preloaded_waypoints)
-
-    segments.each_with_index.sum do |segment, i|
-      arriving_waypoint = arriving_wps[i]
-      next 0.0 unless arriving_waypoint && !arriving_waypoint.routing?
-      next 0.0 unless condition.call(arriving_waypoint)
-
-      segment['duration'].to_f
-    end
+  # The same legs as #leg_duration_for, measured by length.
+  #
+  # @return [Float] metres
+  def leg_distance_for(preloaded_waypoints: nil, &condition)
+    sum_legs('distance', preloaded_waypoints, &condition)
   end
 
   # Sums segment distances for legs whose arriving waypoint is a driving leg
@@ -161,6 +158,20 @@ class Route < ApplicationRecord
   end
 
   private
+
+  def sum_legs(measure, preloaded_waypoints)
+    return 0.0 unless segments.present?
+
+    arriving_wps = arriving_waypoints_for(preloaded_waypoints)
+
+    segments.each_with_index.sum do |segment, i|
+      arriving_waypoint = arriving_wps[i]
+      next 0.0 unless arriving_waypoint && !arriving_waypoint.routing?
+      next 0.0 unless yield(arriving_waypoint)
+
+      segment[measure].to_f
+    end
+  end
 
   # Returns the arriving waypoints (all except the departure) for segment
   # iteration. Uses the preloaded array when available to avoid a DB query.

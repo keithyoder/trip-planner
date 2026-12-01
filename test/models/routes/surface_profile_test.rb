@@ -15,6 +15,13 @@ module Routes
       Route.new(surfaces: { 'summary' => summary })
     end
 
+    # A route heading south, with a point every 0.01 degrees up to `last`.
+    def route_along(last, values)
+      factory = RGeo::Geographic.spherical_factory(srid: 4326)
+      line = factory.line_string((0..last).map { |i| factory.point(-46.6, -23.0 - (i * 0.01)) })
+      Route.new(surfaces: { 'values' => values }).tap { |route| route.define_singleton_method(:geom) { line } }
+    end
+
     def shown(summaries)
       summaries.map { |s| [s.surface_type, s.distance.meters.value.round, s.percent.round] }
     end
@@ -39,14 +46,19 @@ module Routes
     end
 
     test 'groups the stretches drawn along the route' do
-      line = RGeo::Geographic.spherical_factory(srid: 4326).then do |factory|
-        factory.line_string((0..6).map { |i| factory.point(-46.6, -23.0 - (i * 0.01)) })
-      end
-      route = Route.new(surfaces: { 'values' => [[0, 3, TYPES[:concrete]], [3, 6, TYPES[:gravel]]] })
-      route.define_singleton_method(:geom) { line }
+      route = route_along(6, [[0, 3, TYPES[:concrete]], [3, 6, TYPES[:gravel]]])
 
       assert_equal %i[paved dirt], route.surface_segments.map(&:surface_type)
       assert_equal %i[paved unpaved], route.surface_segments.map(&:category)
+    end
+
+    test 'draws the line without holes where the surface changes' do
+      # The second stretch meets the first; the third was stored one point late.
+      route = route_along(6, [[0, 2, TYPES[:concrete]], [2, 4, TYPES[:gravel]], [5, 6, TYPES[:hiking]]])
+
+      latitudes = route.surface_segments.map { |segment| segment.points.map { |lat, _| lat.round(2) } }
+
+      assert_equal [[-23.0, -23.01, -23.02], [-23.02, -23.03, -23.04], [-23.04, -23.05, -23.06]], latitudes
     end
 
     test 'names each group in every language' do
