@@ -238,6 +238,8 @@ es:
       skip_route: "Omitir"
       skip_route_confirm: "¿Marcar esta ruta como omitida? Esto no se puede deshacer desde aquí."
     show:
+      open_map: "Abrir el mapa"
+      close_map: "Cerrar el mapa"
       total: "en total"
       leave: "Salida"
       arrive: "Llegada"

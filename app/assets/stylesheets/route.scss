@@ -217,24 +217,170 @@ body.routes-show {
     }
   }
 
-  // Responsive adjustments
-  @media (max-width: 991px) {
-    #routescontainer {
-      min-height: 400px !important;
-      height: 400px !important;
+  .route-map .card-body {
+    position: relative;
+  }
+
+  // Shown only while the map is full screen.
+  .route-map-close {
+    display: none;
+  }
+
+  // Beside the map, the panel scrolls by itself so the map stays in view.
+  @media (min-width: 992px) {
+    .route-panel-body {
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+  }
+
+  // Phones and small tablets. Screen only: printing sizes the map itself.
+  @media screen and (max-width: 991.98px) {
+    // A still preview of the map; everything scrolls with the page.
+    .route-map .card-header,
+    .route-map .leaflet-control-zoom,
+    .route-map .leaflet-control-custom,
+    .route-map .surface-legend,
+    .route-elevation {
+      display: none;
     }
 
-    .card-body[style*="max-height"] {
-      max-height: 400px !important;
+    #routescontainer {
+      height: 28vh !important;
+      min-height: 180px !important;
+      border-radius: 0.5rem;
+    }
+
+    .route-map-open {
+      position: absolute;
+      inset: 0;
+      z-index: 1000; // above Leaflet's panes
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      width: 100%;
+      padding: 0.5rem;
+      background: transparent;
+      border: 0;
+
+      i {
+        padding: 0.4rem 0.55rem;
+        background: #fff;
+        border-radius: 0.375rem;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    // The tabs stay at the top while the plan or directions scroll past.
+    .route-panel > .card-header {
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+
+      .btn {
+        min-height: 2.75rem;
+      }
+    }
+
+    // Under the sticking tabs a sticking table head would only cover the rows.
+    .route-panel thead.sticky-top {
+      position: static;
+    }
+
+    // Full screen: the map above, the elevation profile below.
+    .map-open {
+      --elevation-height: 35vh;
+
+      // The card's entrance animation would otherwise hold these inside it.
+      .route-map .card,
+      .route-elevation .card {
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+        animation: none;
+      }
+
+      .route-map {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: var(--elevation-height);
+        left: 0;
+        z-index: 1040; // above the header and the tab bar
+        width: auto;
+        padding: 0;
+        margin: 0;
+
+        .card-body {
+          height: 100%;
+        }
+
+        .leaflet-control-zoom,
+        .leaflet-control-custom {
+          display: block;
+        }
+      }
+
+      #routescontainer {
+        height: 100% !important;
+        border-radius: 0;
+      }
+
+      .route-map-open {
+        display: none;
+      }
+
+      .route-map-close {
+        position: absolute;
+        top: calc(0.5rem + env(safe-area-inset-top));
+        right: 0.5rem;
+        z-index: 1001;
+        display: block;
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+      }
+
+      .route-elevation {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1040;
+        display: block;
+        height: var(--elevation-height);
+        padding-bottom: env(safe-area-inset-bottom);
+        margin: 0 !important;
+        background: #fff;
+        border-top: 1px solid var(--bs-border-color);
+
+        > .col-12 {
+          height: 100%;
+          padding: 0;
+        }
+
+        .card-header {
+          display: none;
+        }
+
+        .card-body {
+          height: 100%;
+          padding: 0.5rem;
+        }
+
+        #elevation-chart-wrapper,
+        #elevation-chart {
+          height: 100% !important;
+        }
+
+        // A finger on the chart moves the dot rather than scrolling anything.
+        canvas {
+          touch-action: none;
+        }
+      }
     }
   }
 
   @media (max-width: 576px) {
-    #routescontainer {
-      min-height: 300px !important;
-      height: 300px !important;
-    }
-
     .table {
       font-size: 0.75rem;
 
@@ -243,6 +389,11 @@ body.routes-show {
       }
     }
   }
+}
+
+// The page behind the full-screen map must not scroll.
+body.routes-show.map-is-open {
+  overflow: hidden;
 }
 
 // ─── Print styles ────────────────────────────────────────────────────────────

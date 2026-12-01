@@ -238,6 +238,8 @@ pt:
       skip_route: "Pular"
       skip_route_confirm: "Marcar esta rota como pulada? Isso não pode ser desfeito por aqui."
     show:
+      open_map: "Abrir o mapa"
+      close_map: "Fechar o mapa"
       total: "no total"
       leave: "Saída"
       arrive: "Chegada"

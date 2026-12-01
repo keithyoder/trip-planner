@@ -51,20 +51,22 @@
   - if @summary
     = render 'day_summary', summary: @summary
 
-  / Map and content
-  .row.g-4.mb-4
-    .col-lg-7
-      .card.shadow-sm.h-100
-        .card-header.bg-white.border-bottom.d-print-none
-          h5.card-title.mb-0
-            i.bi.bi-map.me-2
-            = t('routes.show.route_map')
-        .card-body.p-0
-          - if @route.geom
-            div[
-              data-controller="routes"
-              data-routes-waypoints-value="#{waypoints_map_data(@route.waypoints, @trip)}"
-            ]
+  / Map and content. On a phone the map is a still preview that opens full screen, with the
+    elevation profile under it; on wider screens everything is on the page.
+  .route-content[
+    data-controller=('routes' if @route.geom)
+    data-routes-waypoints-value=(waypoints_map_data(@route.waypoints, @trip) if @route.geom)
+    data-action=('directions:show->routes#showStep keydown.esc@window->routes#closeMap' if @route.geom)
+  ]
+    .row.g-4.mb-4
+      .col-lg-7.route-map
+        .card.shadow-sm.h-100
+          .card-header.bg-white.border-bottom.d-print-none
+            h5.card-title.mb-0
+              i.bi.bi-map.me-2
+              = t('routes.show.route_map')
+          .card-body.p-0
+            - if @route.geom
               #routescontainer.w-100[
                 data-routes-target="container"
                 style="min-height: 500px; height: 60vh;"
@@ -74,49 +76,54 @@
                 data-surface-segments="#{surface_segments_json(@route)}"
                 data-network-coverage-url="#{network_coverage_trip_route_path(@trip, @route)}"
               ]
+              / Covers the preview, so a swipe on it scrolls the page and a tap opens the map.
+              button.route-map-open.d-lg-none.d-print-none type="button" data-routes-target="expand" data-action="routes#openMap" aria-label=t('routes.show.open_map')
+                i.bi.bi-arrows-fullscreen aria-hidden="true"
+              button.route-map-close.btn.btn-light.shadow.d-print-none type="button" data-routes-target="close" data-action="routes#closeMap" aria-label=t('routes.show.close_map')
+                i.bi.bi-x-lg aria-hidden="true"
 
-    .col-lg-5.d-print-none
-      .card.shadow-sm.h-100[
-        data-controller="panel-toggle"
-        data-panel-toggle-day-plan-label-value=t('routes.show.day_plan')
-        data-panel-toggle-directions-label-value=t('routes.show.directions_short')
-        data-panel-toggle-locale-value=I18n.locale.to_s
-      ]
-        .card-header.bg-white.border-bottom.p-1
-          .btn-group.btn-group-sm.w-100 role="group"
-            button.btn.btn-outline-secondary.flex-fill.fs-6[
-              type="button"
-              data-action="click->panel-toggle#showDayPlan"
-              data-panel="day-plan"
-            ]
-              i.bi.bi-journal-text.me-1
-              = t('routes.show.day_plan')
-            button.btn.btn-outline-secondary.flex-fill.fs-6[
-              type="button"
-              data-action="click->panel-toggle#showDirections"
-              data-panel="directions"
-            ]
-              i.bi.bi-list-ol.me-1
-              = t('routes.show.directions_short')
+      .col-lg-5.d-print-none
+        .card.shadow-sm.h-100.route-panel[
+          data-controller="panel-toggle"
+          data-panel-toggle-day-plan-label-value=t('routes.show.day_plan')
+          data-panel-toggle-directions-label-value=t('routes.show.directions_short')
+          data-panel-toggle-locale-value=I18n.locale.to_s
+        ]
+          .card-header.bg-white.border-bottom.p-1
+            .btn-group.btn-group-sm.w-100 role="group"
+              button.btn.btn-outline-secondary.flex-fill.fs-6[
+                type="button"
+                data-action="click->panel-toggle#showDayPlan"
+                data-panel="day-plan"
+              ]
+                i.bi.bi-journal-text.me-1
+                = t('routes.show.day_plan')
+              button.btn.btn-outline-secondary.flex-fill.fs-6[
+                type="button"
+                data-action="click->panel-toggle#showDirections"
+                data-panel="directions"
+              ]
+                i.bi.bi-list-ol.me-1
+                = t('routes.show.directions_short')
 
-        .card-body.p-0[style="max-height: 60vh; overflow-y: auto;"]
-          div[data-panel-toggle-target="dayPlan"]
-            = turbo_stream_from "route_#{@route.id}_day_plan"
-            = render 'day_plan', route: @route
-          div.d-none[data-panel-toggle-target="directions"]
-            = turbo_stream_from "route_#{@route.id}_weather_forecast"
-            div id="route-#{@route.id}-directions-weather"
-              = render "directions", route: @route, trip: @trip, weather_pending: @weather_forecast_pending
+          .card-body.p-0.route-panel-body
+            div[data-panel-toggle-target="dayPlan"]
+              = turbo_stream_from "route_#{@route.id}_day_plan"
+              = render 'day_plan', route: @route
+            div.d-none[data-panel-toggle-target="directions"]
+              = turbo_stream_from "route_#{@route.id}_weather_forecast"
+              div id="route-#{@route.id}-directions-weather"
+                = render "directions", route: @route, trip: @trip, weather_pending: @weather_forecast_pending
 
-  / Elevation profile
-  .row.mb-4.d-print-none
-    .col-12
-      .card.shadow-sm
-        .card-header.bg-white.border-bottom
-          h5.card-title.mb-0
-            i.bi.bi-graph-up.me-2
-            = t('routes.show.elevation_profile')
-        .card-body
-          - elevation_pts = @route.elevations.map { |e| { lat: e.latitude, lon: e.longitude, distance: e.distance.value.to_f, elevation: e.elevation } }.to_json
-          #elevation-chart-wrapper data-elevation-points=elevation_pts
-            = elevation_chart(@route)
+    / Elevation profile
+    .row.mb-4.d-print-none.route-elevation
+      .col-12
+        .card.shadow-sm
+          .card-header.bg-white.border-bottom
+            h5.card-title.mb-0
+              i.bi.bi-graph-up.me-2
+              = t('routes.show.elevation_profile')
+          .card-body
+            - elevation_pts = @route.elevations.map { |e| { lat: e.latitude, lon: e.longitude, distance: e.distance.value.to_f, elevation: e.elevation } }.to_json
+            #elevation-chart-wrapper data-elevation-points=elevation_pts
+              = elevation_chart(@route)

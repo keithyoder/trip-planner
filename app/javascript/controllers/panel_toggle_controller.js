@@ -1,24 +1,46 @@
 import { Controller } from "@hotwired/stimulus"
 
+const STORED_TAB = "route-panel-tab"
+
 export default class extends Controller {
   static targets = ["dayPlan", "directions"]
   static values = { locale: String }
 
   connect() {
-    this.showDayPlan()
+    // On a phone, moving to another day keeps the tab that was open.
+    if (this.onPhone && sessionStorage.getItem(STORED_TAB) === 'directions') {
+      this.showDirections()
+    } else {
+      this.showDayPlan()
+    }
     this.activateLocaleTab()
   }
 
-  showDayPlan() {
+  // Called with an event when a tab is tapped, without one on connect.
+  showDayPlan(event) {
     this.dayPlanTarget.classList.remove('d-none')
     this.directionsTarget.classList.add('d-none')
     this.updateButtons('day-plan')
+    if (event) this.chosen('day-plan')
   }
 
-  showDirections() {
+  showDirections(event) {
     this.directionsTarget.classList.remove('d-none')
     this.dayPlanTarget.classList.add('d-none')
     this.updateButtons('directions')
+    if (event) this.chosen('directions')
+  }
+
+  chosen(tab) {
+    sessionStorage.setItem(STORED_TAB, tab)
+    // Tapped from far down the other tab (the tabs stick to the top): start the new one at its beginning.
+    if (this.onPhone && this.element.getBoundingClientRect().top < 0) {
+      this.element.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
+  }
+
+  get onPhone() {
+    return window.matchMedia("(max-width: 991.98px)").matches
   }
 
   updateButtons(active) {
