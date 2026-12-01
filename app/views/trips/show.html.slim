@@ -52,7 +52,7 @@
               style="min-height: 500px; height: 60vh;"
               data-lon="34.5"
               data-lat="-8.5"
-              data-route="#{@trip.track&.coordinates}"
+              data-route=(@route_lines.to_json if @route_lines.any?)
             )
 
     / Trip details sidebar
