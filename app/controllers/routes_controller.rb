@@ -31,7 +31,22 @@ class RoutesController < ApplicationController # rubocop:disable Metrics/ClassLe
   def show
     set_route_for_show
     set_adjacent_route_ids
+    set_date_range
     schedule_weather_fetch_if_needed
+  end
+
+  # GET /trips/:trip_id/routes/on_date?date=2027-02-19
+  # Where the date picker goes: that day's route, or the next one after a rest
+  # day (the last one past the end of the trip).
+  def on_date
+    date = Date.iso8601(params.require(:date))
+    day = trip_days.find { |candidate| candidate.date >= date } || trip_days.last
+    return redirect_to(trip_routes_path(@trip), alert: t('.no_routes')) unless day
+
+    notice = t('.moved', date: l(date, format: :day_plan), shown: l(day.date, format: :day_plan)) if day.date != date
+    redirect_to trip_route_path(@trip, day.route_id), notice: notice
+  rescue Date::Error
+    head :bad_request
   end
 
   # GET /routes/new
@@ -148,11 +163,18 @@ class RoutesController < ApplicationController # rubocop:disable Metrics/ClassLe
     ).find(params[:id])
   end
 
+  # The trip's routes in driving order, each able to say its date.
+  def trip_days
+    @trip_days ||= @trip.route_sequences.order(:sequence).to_a.each { |day| day.trip = @trip }
+  end
+
+  def set_date_range
+    @first_date = trip_days.first.date
+    @last_date = trip_days.last.date
+  end
+
   def set_adjacent_route_ids
-    route_ids = @trip.routes
-                     .joins(:route_sequence)
-                     .order('route_sequences.sequence')
-                     .pluck(:id)
+    route_ids = trip_days.map(&:route_id)
     current_idx    = route_ids.index(@route.id)
     @prev_route_id = route_ids[current_idx - 1] if current_idx.positive?
     @next_route_id = route_ids[current_idx + 1]

@@ -1,13 +1,14 @@
 .container-fluid.py-4
 
-  - content_for :page_previous do
+  - content_for :page_lead do
+    = render 'shared/date_picker', date: @route.route_sequence.date, url: on_date_trip_routes_path(@route.trip), min: @first_date, max: @last_date
+  - content_for :page_nav do
     - if @prev_route_id
       = link_to trip_route_path(@route.trip, @prev_route_id), class: "btn btn-outline-secondary page-header-step", aria: { label: t('common.previous_day') } do
         i.bi.bi-chevron-left.fs-4 aria-hidden="true"
     - else
       span.btn.btn-outline-secondary.page-header-step.disabled aria-hidden="true"
         i.bi.bi-chevron-left.fs-4
-  - content_for :page_next do
     - if @next_route_id
       = link_to trip_route_path(@route.trip, @next_route_id), class: "btn btn-outline-secondary page-header-step", aria: { label: t('common.next_day') } do
         i.bi.bi-chevron-right.fs-4 aria-hidden="true"
@@ -33,7 +34,7 @@
       button.dropdown-item type="button" onclick="window.print()"
         i.bi.bi-printer.me-2
         = t('routes.show.print_map')
-  = render 'shared/page_header', title: "#{@route.waypoint_start.name} → #{@route.waypoint_end.name}", subtitle: l(@route.route_sequence.date, format: :day_plan)
+  = render 'shared/page_header', title: "#{@route.waypoint_start.name} → #{@route.waypoint_end.name}"
 
   / Print-only header
   #print-header.d-none

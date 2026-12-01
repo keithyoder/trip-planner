@@ -43,6 +43,7 @@ es:
         one: "1 minuto"
         other: "%{count} minutos"
   common:
+    choose_date: "Elegir una fecha"
     next_day: "Día siguiente"
     previous_day: "Día anterior"
     more_actions: "Más acciones"
@@ -216,6 +217,9 @@ es:
       rates_updated: "Tipos actualizadas: %{updated_at}"
       rates_not_updated: "Los tipos de cambio aún no se han actualizado"
   routes:
+    on_date:
+      moved: "No hay ruta el %{date}. Se muestra %{shown}."
+      no_routes: "Este viaje aún no tiene rutas."
     new:
       title: "Nueva ruta"
     index:

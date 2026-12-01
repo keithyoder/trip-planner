@@ -43,6 +43,7 @@ pt:
         one: "1 minuto"
         other: "%{count} minutos"
   common:
+    choose_date: "Escolher uma data"
     next_day: "Próximo dia"
     previous_day: "Dia anterior"
     more_actions: "Mais ações"
@@ -216,6 +217,9 @@ pt:
       rates_updated: "Taxas atualizadas em: %{updated_at}"
       rates_not_updated: "As taxas de câmbio ainda não foram atualizadas"
   routes:
+    on_date:
+      moved: "Não há rota em %{date}. Mostrando %{shown}."
+      no_routes: "Esta viagem ainda não tem rotas."
     new:
       title: "Nova rota"
     index:
