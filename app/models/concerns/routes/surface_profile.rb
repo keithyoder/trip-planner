@@ -117,11 +117,10 @@ module Routes
       # Useful for rendering surface-coded polylines on a map.
       #
       # Adjacent segments share a junction point in the geometry (the end of
-      # one segment is the same coordinate as the start of the next). To avoid
-      # the previous segment's colour appearing to bleed into the next, the
-      # junction point is skipped on all segments after the first — i.e. each
-      # segment's draw range starts one point past its start_index. Segments
-      # that would have fewer than 2 drawable points after skipping are dropped.
+      # one segment is the same coordinate as the start of the next), and both
+      # draw it: leaving it out of either one leaves a hole in the line. Where
+      # stored ranges do not quite meet, the later segment starts back at the end
+      # of the one before. Segments with fewer than 2 points are dropped.
       #
       # @return [Array<SurfaceSegment>]
       def surface_segments
@@ -131,22 +130,22 @@ module Routes
         geometry_points = geom.points
         max_idx = geometry_points.size - 1
 
-        surfaces['values'].each_with_index.filter_map do |(start_idx, end_idx, surface_code), i|
+        drawn_to = nil
+
+        surfaces['values'].filter_map do |start_idx, end_idx, surface_code|
           type     = Routes::SurfaceProfile.surface_group(surface_code)
           category = SURFACE_CATEGORIES.fetch(type, :unknown)
 
           clamped_start = start_idx.clamp(0, max_idx)
           clamped_end   = end_idx.clamp(0, max_idx)
 
-          # Skip the shared junction point on all segments after the first.
-          # The junction belongs to the tail of the preceding segment.
-          draw_start = i.zero? ? clamped_start : (clamped_start + 1).clamp(0, max_idx)
-
+          draw_start = [clamped_start, drawn_to].compact.min
           points = geometry_points[draw_start..clamped_end].map { |p| [p.y, p.x] }
 
           # Need at least 2 points to draw a visible polyline
           next if points.size < 2
 
+          drawn_to = clamped_end
           SurfaceSegment.new(
             surface_type: type,
             category: category,

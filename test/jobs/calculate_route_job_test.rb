@@ -26,6 +26,8 @@ class CalculateRouteJobTest < ActiveJob::TestCase
     route = Route.find(@route.id)
     assert_equal([5, 4, 3, 2, 1], route.geom.points.map { |point| point.z.round })
     assert_equal([[0, 2], [2, 4]], route.segments.map { |leg| leg['steps'].first['way_points'] })
+    # The walking stretch starts where the drive ends, leaving no hole between them.
+    assert_equal([[2, 4]], route.surfaces['values'].map { |from, to, _| [from, to] })
     # No second request that could bring back a different line.
     assert_empty client.paths.grep(/elevation/)
   end
