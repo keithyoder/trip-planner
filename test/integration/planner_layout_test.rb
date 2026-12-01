@@ -12,7 +12,7 @@ class PlannerLayoutTest < ActionDispatch::IntegrationTest
 
   test 'the trip pages and the trip log share the navigation' do
     [trip_path(@trip), trip_routes_path(@trip), trip_waypoints_path(@trip), trip_budget_path(@trip),
-     currencies_trip_path(@trip), trips_path, new_trip_path, trip_logs_path].each do |path|
+     currencies_trip_path(@trip), trip_logs_path].each do |path|
       get path
 
       assert_response :success, path
@@ -38,13 +38,26 @@ class PlannerLayoutTest < ActionDispatch::IntegrationTest
     assert_select 'nav.planner-tabs .dropdown-item[aria-current=page][href=?]', trip_waypoints_path(@trip)
   end
 
-  test 'pages that belong to no trip link to the current one' do
+  test 'the trip log names no trip but links to the current one' do
     @trip.update_columns(status: Trip.statuses[:in_progress])
 
     get trip_logs_path
 
     assert_select 'nav.planner-tabs a[href=?]', trip_routes_path(@trip)
-    assert_select 'a.planner-trip[href=?]', trip_path(@trip)
+    assert_select 'a.planner-trip', 0
+    assert_select 'span.planner-trip', 'Aqui no meu mocó'
+  end
+
+  test 'the trip list and a new trip name and link to no trip' do
+    [trips_path, new_trip_path].each do |path|
+      get path
+
+      assert_response :success, path
+      assert_select 'span.planner-trip', 'Aqui no meu mocó'
+      assert_select 'nav.planner-tabs .planner-tab', 2, path
+      assert_select 'a[href=?]', trip_routes_path(@trip), 0, path
+      assert_select 'a[href=?]', trip_budget_path(@trip), 0, path
+    end
   end
 
   test 'with no trips, leaves out the trip links' do

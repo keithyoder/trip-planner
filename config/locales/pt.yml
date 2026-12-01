@@ -44,7 +44,6 @@ pt:
     minute:
       one: "minuto"
       other: "minutos"
-    back: "Voltar"
     close: "Fechar"
     cancel: "Cancelar"
     edit: "Editar"
@@ -148,8 +147,6 @@ pt:
     edit:
       title: "Editar Viagem"
       subtitle: "Atualize os detalhes da sua viagem"
-      view_trip: "Ver Viagem"
-      all_trips: "Todas as Viagens"
     form:
       errors:
         header:
@@ -174,10 +171,7 @@ pt:
     show:
       trip_details: "Detalhes da viagem"
       starting_on: "Inicia em %{date}"
-      trip_routes: "Rotas da viagem"
       edit_trip: "Editar viagem"
-      view_currencies: "Ver moedas"
-      back: "Voltar"
       route_map: "Mapa da rota"
       trip_information: "Informações da viagem"
       trip_name: "Nome da viagem"
@@ -199,7 +193,6 @@ pt:
       current_route: "Rota atual"
     currencies:
       title: "Taxas de Câmbio para %{trip_name}"
-      back_to_trip: "Voltar para Viagem"
       no_countries: "Nenhum país encontrado para esta viagem. Adicione pontos de parada para ver as taxas de câmbio."
       exchange_rates_header: "Taxas de Câmbio (Base: %{default_currency})"
       country: "País"
@@ -212,7 +205,6 @@ pt:
     index:
       title: "Rotas"
       new_route: "Nova Rota"
-      back_to_trip: "Voltar para Viagem"
       day: "Dia"
       route: "Rota"
       distance: "Distância"
@@ -227,7 +219,6 @@ pt:
       skip_route_confirm: "Marcar esta rota como pulada? Isso não pode ser desfeito por aqui."
     show:
       route_details: "Detalhes da rota"
-      back_to_routes: "Voltar para rotas"
       day_plan_pdf: "PDF do plano do dia"
       day_plan_pdf_failed: "Não foi possível criar o PDF do plano do dia: %{error}"
       day: "Dia"

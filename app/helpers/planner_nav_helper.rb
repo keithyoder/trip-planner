@@ -5,13 +5,20 @@
 module PlannerNavHelper
   Link = Data.define(:label, :icon, :path, :active, :data)
 
-  # The trip of the page, otherwise the current one, so the trip links also work
-  # on pages that belong to no trip (the trip list, the trip log, a stop).
-  # @return [Trip, nil] nil only when there are no trips to link to
+  # The trip this page belongs to, which the header names.
+  # @return [Trip, nil] nil on the trip list, a new trip, the trip log and a stop
+  def planner_page_trip
+    @trip if @trip&.persisted?
+  end
+
+  # The trip the links point at: the page's own, otherwise the current one, so
+  # the trip log and a stop can still reach it. The trip list and a new trip are
+  # about choosing a trip, so they link to none.
+  # @return [Trip, nil]
   def planner_trip
     return @planner_trip if defined?(@planner_trip)
 
-    @planner_trip = @trip&.persisted? ? @trip : Landing::CurrentTrip.find
+    @planner_trip = planner_page_trip || (Landing::CurrentTrip.find unless planner_section == :all_trips)
   end
 
   # The links shown directly: the header on wide screens, the tab bar on phones.

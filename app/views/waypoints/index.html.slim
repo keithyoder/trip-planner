@@ -21,9 +21,6 @@
             |  km total
         
         .btn-group[role="group"]
-          = link_to trip_path(@trip), class: "btn btn-outline-secondary" do
-            i.bi.bi-arrow-left.me-2
-            = t('.back_to_trip')
           = link_to new_trip_waypoint_path(@trip), class: "btn btn-primary" do
             i.bi.bi-plus-lg.me-2
             | New Waypoint
