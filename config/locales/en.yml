@@ -238,6 +238,8 @@ en:
       skip_route: "Skip"
       skip_route_confirm: "Mark this route as skipped? This can't be undone from here."
     show:
+      open_map: "Open the map"
+      close_map: "Close the map"
       total: "total"
       leave: "Leave"
       arrive: "Arrive"

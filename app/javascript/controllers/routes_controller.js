@@ -2,10 +2,13 @@ import { Controller } from "@hotwired/stimulus"
 import L from "leaflet"
 import { MapManager } from "../utils/map_manager"
 
+// Bootstrap's lg: below it the route page's map is a preview that opens full screen.
+const PHONE = "(max-width: 991.98px)"
 
 // Connects to data-controller="routes"
 export default class extends Controller {
-  static targets = ["container"]
+  // expand and close exist only on the route page; the trip page uses this controller for its map alone.
+  static targets = ["container", "expand", "close"]
   static values = {
     waypoints: Array
   }
@@ -25,11 +28,6 @@ export default class extends Controller {
       zoom: 17
     });
 
-    const directionsController = document.querySelector('[data-controller="directions"]');
-    if (directionsController) {
-      directionsController.mapManager = this.mapManager;
-    }
-    
     // Prefer surface-coded polylines; fall back to a plain blue polyline
     if (surfaceData && surfaceData.trim() !== '' && surfaceData !== 'null') {
       const segments = JSON.parse(surfaceData);
@@ -62,11 +60,104 @@ export default class extends Controller {
 
     this._setupElevationCrosshair();
 
+    if (this.hasExpandTarget) {
+      this._phone = window.matchMedia(PHONE);
+      // A tablet turned on its side crosses the breakpoint.
+      this._onPhoneChange = () => this._leaveFullScreen();
+      this._phone.addEventListener('change', this._onPhoneChange);
+      this._setMapMoves(!this._phone.matches);
+    }
+
     // Bind print handlers so they can be removed on disconnect
     this._beforePrint = this.handleBeforePrint.bind(this);
     this._afterPrint  = this.handleAfterPrint.bind(this);
     window.addEventListener('beforeprint', this._beforePrint);
     window.addEventListener('afterprint',  this._afterPrint);
+  }
+
+  openMap() {
+    if (!this._enterFullScreen()) return;
+
+    this._refit();
+  }
+
+  closeMap() {
+    if (!this.element.classList.contains('map-open')) return;
+
+    this._leaveFullScreen();
+    this.expandTarget.focus({ preventScroll: true });
+  }
+
+  // A step tapped in the directions: show where it is, opening the map first on a phone.
+  showStep({ detail: { lat, lng, instruction } }) {
+    // Not openMap: its zoom to the whole route would still be running, and would undo the zoom to the step.
+    if (this._phone?.matches && this._enterFullScreen()) {
+      this.mapManager.map.invalidateSize({ animate: false });
+    }
+
+    this._removeStepMarker();
+    const label = document.createElement('strong');
+    label.textContent = instruction;
+    this._stepMarker = L.marker([lat, lng], {
+      icon: L.icon({
+        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+        iconSize: [25, 41],
+        iconAnchor: [12, 41],
+        popupAnchor: [1, -34],
+        shadowSize: [41, 41]
+      })
+    }).addTo(this.mapManager.map);
+
+    const map = this.mapManager.map;
+    map.setView([lat, lng], Math.max(map.getZoom(), 18), { animate: !this._phone?.matches, duration: 0.5 });
+    // The marker lands in the middle, and a popup panning the map into view would cut that move short.
+    this._stepMarker.bindPopup(label, { autoPan: false }).openPopup();
+  }
+
+  // True when the map was not already open.
+  _enterFullScreen() {
+    if (this.element.classList.contains('map-open')) return false;
+
+    this.element.classList.add('map-open');
+    document.body.classList.add('map-is-open');
+    this._setMapMoves(true);
+    this.closeTarget.focus({ preventScroll: true });
+    return true;
+  }
+
+  _leaveFullScreen() {
+    this.element.classList.remove('map-open');
+    document.body.classList.remove('map-is-open');
+    this._setMapMoves(!this._phone.matches);
+    if (this._phone.matches) {
+      this._removeStepMarker();
+      this._removeElevationMarker();
+    }
+    this._refit();
+  }
+
+  // The preview must not take the finger: a swipe over it scrolls the page.
+  _setMapMoves(moves) {
+    const map = this.mapManager.map;
+    const handlers = [map.dragging, map.touchZoom, map.doubleClickZoom, map.scrollWheelZoom, map.boxZoom, map.keyboard];
+    handlers.forEach(handler => moves ? handler.enable() : handler.disable());
+  }
+
+  // Leaflet has to be told its box changed size before it can fit the route to it.
+  _refit() {
+    this.mapManager.map.invalidateSize({ animate: false });
+    this.mapManager.fitAllBounds([0, 0]);
+  }
+
+  _removeStepMarker() {
+    this._stepMarker?.remove();
+    this._stepMarker = null;
+  }
+
+  _removeElevationMarker() {
+    this._elevationMarker?.remove();
+    this._elevationMarker = null;
   }
 
   // A4 portrait printable area minus the print header (~25mm) leaves ~200mm
@@ -163,15 +254,13 @@ export default class extends Controller {
         }
       };
 
-      this._onChartMouseleave = () => {
-        if (this._elevationMarker) {
-          this._elevationMarker.remove();
-          this._elevationMarker = null;
-        }
-      };
+      this._onChartMouseleave = () => this._removeElevationMarker();
 
       canvas.addEventListener('mousemove',  this._onChartMousemove);
       canvas.addEventListener('mouseleave', this._onChartMouseleave);
+      // A finger dragged along the chart moves the dot too; the dot stays when it lifts.
+      canvas.addEventListener('touchstart', this._onChartMousemove, { passive: true });
+      canvas.addEventListener('touchmove',  this._onChartMousemove, { passive: true });
       this._elevationCanvas = canvas;
     };
 
@@ -183,11 +272,14 @@ export default class extends Controller {
     if (this._elevationCanvas) {
       this._elevationCanvas.removeEventListener('mousemove',  this._onChartMousemove);
       this._elevationCanvas.removeEventListener('mouseleave', this._onChartMouseleave);
+      this._elevationCanvas.removeEventListener('touchstart', this._onChartMousemove);
+      this._elevationCanvas.removeEventListener('touchmove',  this._onChartMousemove);
     }
-    if (this._elevationMarker) {
-      this._elevationMarker.remove();
-      this._elevationMarker = null;
-    }
+    this._removeElevationMarker();
+    this._removeStepMarker();
+    this._phone?.removeEventListener('change', this._onPhoneChange);
+    this.element.classList.remove('map-open');
+    document.body.classList.remove('map-is-open');
     window.removeEventListener('beforeprint', this._beforePrint);
     window.removeEventListener('afterprint',  this._afterPrint);
     if (this.mapManager) {
