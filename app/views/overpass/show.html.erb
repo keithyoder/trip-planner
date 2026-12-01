@@ -9,8 +9,8 @@
   <% content_for :page_action do %>
     <%= link_to t('.new_search'), trip_route_overpass_index_path(@trip, @route), class: "btn btn-primary" %>
   <% end %>
-  <% content_for :page_menu do %>
-    <li><%= link_to t('.back_to_route'), [@trip, @route], class: "dropdown-item" %></li>
+  <% content_for :page_action do %>
+    <%= link_to t('.back_to_route'), [@trip, @route], class: "btn btn-outline-secondary" %>
   <% end %>
   <%= render 'shared/page_header',
              title: t('.title', category: @node_type.to_s.titleize),

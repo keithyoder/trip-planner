@@ -6,11 +6,10 @@
     = link_to new_trip_waypoint_path(@trip), class: "btn btn-primary" do
       i.bi.bi-plus-lg.me-2
       = t('.new_waypoint')
-  - content_for :page_menu do
-    li
-      button.dropdown-item type="button" data-bs-toggle="collapse" data-bs-target="#filtersCard"
-        i.bi.bi-funnel.me-2
-        = t('.filters')
+  - content_for :page_action do
+    button.btn.btn-outline-secondary type="button" data-bs-toggle="collapse" data-bs-target="#filtersCard"
+      i.bi.bi-funnel.me-2
+      = t('.filters')
   - total_km = number_with_delimiter(@waypoints.last&.trip_distance&.km&.round&.to_i || 0)
   = render 'shared/page_header', title: t('.title'), subtitle: "#{@trip.name} • #{t('.count', count: @waypoints.size)} • #{t('.total_km', distance: total_km)}", icon: 'bi-geo-alt-fill'
 

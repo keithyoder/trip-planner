@@ -1,7 +1,7 @@
-/ Phone navigation, fixed within thumb reach. "More" opens upwards.
+/ Phone navigation, fixed within thumb reach. "More" opens upwards, and always has the language and sign-out.
 nav.planner-tabs.d-lg-none.d-print-none aria-label=t('planner.nav.label')
   - planner_primary_links.each do |link|
-    = link_to link.path, class: 'planner-tab', aria: { current: ('page' if link.active) } do
+    = link_to link.path, class: 'planner-tab', aria: { current: ('page' if link.active) }, data: link.data do
       i.bi class=link.icon aria-hidden="true"
       span = link.label
   .dropup
@@ -10,8 +10,9 @@ nav.planner-tabs.d-lg-none.d-print-none aria-label=t('planner.nav.label')
       span = t('planner.nav.more')
     ul.dropdown-menu.dropdown-menu-end
       = render 'planner/more_links'
-      li
-        hr.dropdown-divider
+      - if planner_more_links.any?
+        li
+          hr.dropdown-divider
       li.px-3.py-1
         = render 'planner/language_switch'
       li
