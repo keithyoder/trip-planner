@@ -16,7 +16,7 @@ module Routing
   # ORS segments map 1:1 with the gaps between waypoints. For each segment:
   #   1. Add the waypoint's stop delay (e.g. 15 min fuel stop) to the running total.
   #   2. Walk each step within the segment, computing elapsed time from
-  #      distance / velocity and accumulating it into the M value of each point.
+  #      its duration spread over its points by line length, accumulated into the M value of each point.
   #
   # Single-point steps (way_points.first == way_points.last) are skipped because
   # there is no preceding point to measure distance from — except for the final
@@ -71,19 +71,25 @@ module Routing
       arriving_waypoints = all_waypoints[1..]
 
       @route.segments.each_with_index do |segment, i|
+        segment_start = elapsed
+        last_stamped = nil
+
         segment['steps'].each do |step|
           first_idx = step['way_points'].first
           last_idx  = step['way_points'].last
 
           next if first_idx >= last_idx
 
-          velocity = step_velocity(step)
+          elapsed = stamp_step(coords, first_idx, last_idx, elapsed, step['duration'].to_f)
+          last_stamped = last_idx
+        end
 
-          (first_idx + 1..last_idx).each do |idx|
-            dist = distance_between(coords[idx], coords[idx - 1])
-            elapsed += dist / velocity unless velocity.nan? || velocity.zero?
-            coords[idx][3] = elapsed
-          end
+        # Google's leg duration includes waiting for a departure, which no step
+        # carries. Put it on the leg's last point so arrival matches the segment total.
+        target = segment_start + segment['duration'].to_f
+        if last_stamped && target > elapsed
+          coords[last_stamped][3] = target
+          elapsed = target
         end
 
         # Only accumulate stop delays at display waypoints — routing waypoints
@@ -93,6 +99,24 @@ module Routing
       end
 
       coords
+    end
+
+    # Spreads a step's duration over its points in proportion to the line length
+    # between them, so the step's last point lands exactly on start + duration.
+    # (Distance / speed would use the drawn line's length against the router's
+    # reported step distance, and the mismatch added up over a day.)
+    #
+    # @return [Float] elapsed seconds at the end of the step
+    def stamp_step(coords, first_idx, last_idx, elapsed, duration)
+      lengths = (first_idx + 1..last_idx).map { |idx| distance_between(coords[idx], coords[idx - 1]) }
+      total = lengths.sum
+      walked = 0.0
+      (first_idx + 1..last_idx).each_with_index do |idx, n|
+        walked += lengths[n]
+        share = total.zero? ? (n + 1).fdiv(lengths.size) : walked / total
+        coords[idx][3] = elapsed + (duration * share)
+      end
+      elapsed + duration
     end
 
     # Persists the stamped coordinates as a LINESTRING ZM geography.
@@ -112,15 +136,6 @@ module Routing
           ]
         )
       )
-    end
-
-    # @param step [Hash] an ORS step with 'distance' and 'duration' keys
-    # @return [Float] metres per second
-    def step_velocity(step)
-      duration = step['duration'].to_f
-      return Float::NAN if duration.zero?
-
-      step['distance'].to_f / duration
     end
 
     # Calculates the spherical distance in metres between two coordinate tuples.
