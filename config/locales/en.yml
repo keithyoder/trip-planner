@@ -1,4 +1,14 @@
 en:
+  overpass:
+    show:
+      back_to_route: "Back to route"
+      new_search: "New search"
+      found:
+        other: "%{count} places found"
+        one: "1 place found"
+      title: "%{category} nearby"
+    index:
+      title: "Search points of interest"
   hello: "Hello world"
   date:
     formats:
@@ -33,6 +43,9 @@ en:
         one: "1 minute"
         other: "%{count} minutes"
   common:
+    next_day: "Next day"
+    previous_day: "Previous day"
+    more_actions: "More actions"
     and: "and"
     not_available: "N/A"
     day:
@@ -127,6 +140,8 @@ en:
     arrival_abbr: "Arr"
     departure_abbr: "Dep"
   trips:
+    new:
+      title: "New trip"
     index:
       my_trips: "My Trips"
       plan_and_manage: "Plan and manage your adventures."
@@ -192,7 +207,6 @@ en:
       complete_trip_confirm: "Mark this trip as completed?"
       current_route: "Current Route"
     currencies:
-      title: "Currency Exchange Rates for %{trip_name}"
       no_countries: "No countries found for this trip. Add waypoints to see exchange rates."
       exchange_rates_header: "Exchange Rates (Base: %{default_currency})"
       country: "Country"
@@ -202,6 +216,8 @@ en:
       rates_updated: "Rates last updated: %{updated_at}"
       rates_not_updated: "Exchange rates have not been updated yet"
   routes:
+    new:
+      title: "New route"
     index:
       title: "Routes"
       new_route: "New Route"
@@ -276,6 +292,24 @@ en:
     update:
       success: "Stop updated"
   waypoints:
+    new:
+      title: "New waypoint"
+    edit:
+      view: "View waypoint"
+      subtitle: "Update waypoint details"
+      title: "Edit waypoint"
+    show:
+      sequence: "Sequence %{number}"
+      back_to_route: "Back to route"
+      title: "Waypoint details"
+    index:
+      total_km: "%{distance} km total"
+      count:
+        other: "%{count} waypoints"
+        one: "1 waypoint"
+      filters: "Filters"
+      new_waypoint: "New waypoint"
+      title: "Waypoints"
     overnight: "Overnight"
     meal: "Meal"
     ferry_boarding: "Ferry Boarding"
@@ -576,3 +610,11 @@ en:
       currencies: "Currencies"
       live: "Live dashboard"
       all_trips: "All trips"
+  trip_logs:
+    index:
+      distance: "Distance"
+      duration: "Duration"
+      max_speed: "Max speed"
+      segments: "Segments"
+      fuel_used: "Fuel used"
+      fuel_efficiency: "Fuel efficiency"

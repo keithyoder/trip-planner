@@ -1,7 +1,7 @@
 .container.mt-4
   .row.justify-content-center
     .col-lg-10.col-xl-9.col-xxl-8
-      h1.mb-4 = t('.title', trip_name: @trip.name)
+      = render 'shared/page_header', title: t('planner.nav.currencies'), subtitle: @trip.name
       
       - if @exchange_rates.empty?
         .alert.alert-info
@@ -12,25 +12,26 @@
             h5.mb-0 
               = t('.exchange_rates_header', default_currency: Money::Currency.new(@default_currency).name)
           .card-body
-            table.table.table-striped.table-hover
-              thead
-                tr
-                  th = t('.country')
-                  th = t('.currency')
-                  th.text-end = t('.exchange_rate')
-                  th.text-end = t('.inverse_rate')
-              tbody
-                - @exchange_rates.each do |rate|
+            .table-responsive
+              table.table.table-sm.table-striped.table-hover.small
+                thead
                   tr
-                    td 
-                      strong = rate[:country]
-                    td
-                      = rate[:currency].upcase
-                      small.text-muted.ms-2 = Money::Currency.new(rate[:currency]).name
-                    td.text-end
-                      code = rate[:formatted_rate]
-                    td.text-end
-                      code = rate[:formatted_inverse_rate]
+                    th = t('.country')
+                    th = t('.currency')
+                    th.text-end = t('.exchange_rate')
+                    th.text-end = t('.inverse_rate')
+                tbody
+                  - @exchange_rates.each do |rate|
+                    tr
+                      td 
+                        strong = rate[:country]
+                      td
+                        = rate[:currency].upcase
+                        small.text-muted.ms-2 = Money::Currency.new(rate[:currency]).name
+                      td.text-end
+                        code = rate[:formatted_rate]
+                      td.text-end
+                        code = rate[:formatted_inverse_rate]
             
             .mt-3
               small.text-muted 

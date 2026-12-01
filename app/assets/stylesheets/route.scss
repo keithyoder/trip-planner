@@ -1,217 +1,170 @@
-// Route show page styles
+// Route page styles. Everything is scoped to that page (the layout puts
+// "controller-action" on <body>): this file is bundled into every page, and
+// unscoped it restyled tables, headings and button groups across the app.
 
-// Solar information banner
-.bg-dark {
-  .card-body {
-    i {
-      font-size: 1.5rem;
-      display: inline-block;
-    }
-  }
-  
-  .border-end {
-    @media (max-width: 767px) {
-      &:nth-child(2n) {
-        border-right: none !important;
+body.routes-show {
+  // Solar information banner
+  .bg-dark {
+    .card-body {
+      i {
+        font-size: 1.5rem;
+        display: inline-block;
       }
     }
-  }
   
-  strong {
-    font-size: 1.1rem;
-  }
-  
-  small {
-    font-size: 0.75rem;
-  }
-}
-
-// Custom color for sunset
-.text-orange {
-  color: #ff8c42 !important;
-}
-
-// Statistics cards
-.card-body {
-  i.fs-1 {
-    font-size: 2.5rem !important;
-  }
-  
-  h4 {
-    font-weight: 600;
-  }
-}
-
-// Directions table
-.table {
-  thead.sticky-top {
-    box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
-    z-index: 10;
-  }
-  
-  tbody {
-    tr.table-success {
-      background-color: #d1e7dd;
-      font-weight: 600;
-      
-      td {
-        padding: 0.75rem 0.5rem;
-        vertical-align: middle;
-      }
-    }
-    
-    tr:not(.table-success) {
-      td {
-        padding: 0.5rem;
-        font-size: 0.875rem;
-        
-        &:first-child {
-          padding-left: 1.5rem;
+    .border-end {
+      @media (max-width: 767px) {
+        &:nth-child(2n) {
+          border-right: none !important;
         }
       }
-      
-      &:hover {
-        background-color: #f8f9fa;
-      }
+    }
+  
+    strong {
+      font-size: 1.1rem;
+    }
+  
+    small {
+      font-size: 0.75rem;
     }
   }
-  
-  th {
-    font-weight: 600;
-    font-size: 0.875rem;
-    padding: 0.75rem 0.5rem;
-  }
-}
 
-// Map container for route
-#routescontainer {
-  border-radius: 0 0 0.5rem 0.5rem;
-  width: 100%;
-  
-  .leaflet-container {
-    border-radius: 0 0 0.5rem 0.5rem;
+  // Custom color for sunset
+  .text-orange {
+    color: #ff8c42 !important;
   }
+
+  // Statistics cards
+  .card-body {
+    i.fs-1 {
+      font-size: 2.5rem !important;
+    }
   
-  // Reset view button styling
-  .leaflet-control-custom {
-    background: white;
-    border: 2px solid rgba(0,0,0,0.2);
-    background-clip: padding-box;
-    border-radius: 4px;
-    
-    a {
-      width: 30px;
-      height: 30px;
-      line-height: 30px;
-      display: block;
-      text-align: center;
-      text-decoration: none;
-      color: #333;
-      font-size: 18px;
-      transition: all 0.2s ease;
-      border-radius: 4px;
-      
-      &:hover {
-        background-color: #f4f4f4;
-        color: #0066ff;
-      }
-      
-      &:active {
-        background-color: #e9ecef;
-      }
-      
-      i {
-        line-height: 30px;
-        font-size: 18px;
-      }
+    h4 {
+      font-weight: 600;
     }
   }
-}
 
-// Elevation chart styling
-.card {
-  canvas {
-    max-height: 400px;
-  }
-}
-
-// Responsive adjustments
-@media (max-width: 991px) {
-  #routescontainer {
-    min-height: 400px !important;
-    height: 400px !important;
-  }
-  
-  .card-body[style*="max-height"] {
-    max-height: 400px !important;
-  }
-}
-
-@media (max-width: 576px) {
-  .display-5 {
-    font-size: 1.5rem;
-  }
-  
-  #routescontainer {
-    min-height: 300px !important;
-    height: 300px !important;
-  }
-  
-  .btn-group {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    
-    .btn {
-      border-radius: 0.375rem !important;
-      margin-bottom: 0.5rem;
-      
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-  
-  .d-flex.justify-content-between {
-    flex-direction: column;
-    align-items: flex-start !important;
-    
-    .btn-group {
-      margin-top: 1rem;
-      width: 100%;
-    }
-  }
-  
+  // Directions table
   .table {
-    font-size: 0.75rem;
+    thead.sticky-top {
+      box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
+      z-index: 10;
+    }
+  
+    tbody {
+      tr.table-success {
+        background-color: #d1e7dd;
+        font-weight: 600;
+      
+        td {
+          padding: 0.75rem 0.5rem;
+          vertical-align: middle;
+        }
+      }
     
-    th, td {
-      padding: 0.25rem !important;
+      tr:not(.table-success) {
+        td {
+          padding: 0.5rem;
+          font-size: 0.875rem;
+        
+          &:first-child {
+            padding-left: 1.5rem;
+          }
+        }
+      
+        &:hover {
+          background-color: #f8f9fa;
+        }
+      }
+    }
+  
+    th {
+      font-weight: 600;
+      font-size: 0.875rem;
+      padding: 0.75rem 0.5rem;
+    }
+  }
+
+  // Map container for route
+  #routescontainer {
+    border-radius: 0 0 0.5rem 0.5rem;
+    width: 100%;
+  
+    .leaflet-container {
+      border-radius: 0 0 0.5rem 0.5rem;
+    }
+  
+    // Reset view button styling
+    .leaflet-control-custom {
+      background: white;
+      border: 2px solid rgba(0,0,0,0.2);
+      background-clip: padding-box;
+      border-radius: 4px;
+    
+      a {
+        width: 30px;
+        height: 30px;
+        line-height: 30px;
+        display: block;
+        text-align: center;
+        text-decoration: none;
+        color: #333;
+        font-size: 18px;
+        transition: all 0.2s ease;
+        border-radius: 4px;
+      
+        &:hover {
+          background-color: #f4f4f4;
+          color: #0066ff;
+        }
+      
+        &:active {
+          background-color: #e9ecef;
+        }
+      
+        i {
+          line-height: 30px;
+          font-size: 18px;
+        }
+      }
+    }
+  }
+
+  // Elevation chart styling
+  .card {
+    canvas {
+      max-height: 400px;
+    }
+  }
+
+  // Responsive adjustments
+  @media (max-width: 991px) {
+    #routescontainer {
+      min-height: 400px !important;
+      height: 400px !important;
+    }
+
+    .card-body[style*="max-height"] {
+      max-height: 400px !important;
+    }
+  }
+
+  @media (max-width: 576px) {
+    #routescontainer {
+      min-height: 300px !important;
+      height: 300px !important;
+    }
+
+    .table {
+      font-size: 0.75rem;
+
+      th, td {
+        padding: 0.25rem !important;
+      }
     }
   }
 }
-
-// Card animations
-.card {
-  animation: fadeInUp 0.4s ease-out;
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-// Icon colors
-.text-primary { color: #0d6efd !important; }
-.text-success { color: #198754 !important; }
-.text-warning { color: #ffc107 !important; }
-.text-info { color: #0dcaf0 !important; }
 
 // ─── Print styles ────────────────────────────────────────────────────────────
 
@@ -221,107 +174,102 @@
     margin: 12mm 10mm 12mm 20mm; // extra left for binder holes
   }
 
-  // Kill animations — can cause blank prints
-  .card {
-    animation: none !important;
-  }
-
-  // Hide everything that isn't the map
-  .navbar,
-  footer,
-  .alert,
-  .breadcrumb,
-  .bg-dark,                                      // solar banner
-  [data-controller="panel-toggle"],              // day plan / directions card
-  .col-lg-5,                                     // the whole right column
-  .row.mb-4:has(.bi-graph-up),                   // elevation card row
-  .d-flex.justify-content-between,              // prev/next + edit buttons row
-  .btn-group,
-  h1 {
-    display: none !important;
-  }
-
-  // Print-only header
-  #print-header {
-    display: block !important;
-    font-family: sans-serif;
-    margin-bottom: 4mm;
-    padding-bottom: 3mm;
-    border-bottom: 0.5pt solid #ccc;
-
-    h4 {
-      font-size: 13pt;
-      font-weight: 700;
-      margin: 0 0 1mm;
+  body.routes-show {
+    // Kill animations — can cause blank prints
+    .card {
+      animation: none !important;
     }
 
-    p {
-      font-size: 9pt;
-      color: #555;
-      margin: 0;
+    // Hide everything that isn't the map (the page header and navigation hide themselves)
+    .bg-dark,                                      // solar banner
+    [data-controller="panel-toggle"],              // day plan / directions card
+    .col-lg-5,                                     // the whole right column
+    .row.mb-4:has(.bi-graph-up) {                  // elevation card row
+      display: none !important;
     }
-  }
 
-  // Expand the map column to full page width
-  .col-lg-7 {
-    width: 100% !important;
-    max-width: 100% !important;
-    flex: 0 0 100% !important;
-    padding: 0 !important;
-  }
+    // Print-only header
+    #print-header {
+      display: block !important;
+      font-family: sans-serif;
+      margin-bottom: 4mm;
+      padding-bottom: 3mm;
+      border-bottom: 0.5pt solid #ccc;
 
-  // Remove card chrome
-  .col-lg-7 .card {
-    border: none !important;
-    box-shadow: none !important;
-  }
+      h4 {
+        font-size: 13pt;
+        font-weight: 700;
+        margin: 0 0 1mm;
+      }
 
-  .col-lg-7 .card-header {
-    display: none !important;
-  }
+      p {
+        font-size: 9pt;
+        color: #555;
+        margin: 0;
+      }
+    }
 
-  .col-lg-7 .card-body {
-    padding: 0 !important;
-  }
-
-  // Map height is driven by the JS beforeprint handler (756px = ~200mm).
-  // The CSS just ensures nothing fights it and the container fills its parent.
-  #routescontainer {
-    width: 100% !important;
-    min-height: unset !important;
-    max-height: unset !important;
-    border-radius: 0 !important;
-
-    .leaflet-container {
+    // Expand the map column to full page width
+    .col-lg-7 {
       width: 100% !important;
-      height: 100% !important;
-      border-radius: 0 !important;
+      max-width: 100% !important;
+      flex: 0 0 100% !important;
+      padding: 0 !important;
     }
-  }
 
-  // Keep everything on one page
-  .row.g-4.mb-4 {
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
+    // Remove card chrome
+    .col-lg-7 .card {
+      border: none !important;
+      box-shadow: none !important;
+    }
 
-  // Force Leaflet to paint tile and vector colors
-  .leaflet-container,
-  .leaflet-overlay-pane svg,
-  .leaflet-tile {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
+    .col-lg-7 .card-header {
+      display: none !important;
+    }
 
-  // Keep the surface legend
-  .surface-legend {
-    display: block !important;
-  }
+    .col-lg-7 .card-body {
+      padding: 0 !important;
+    }
 
-  // Hide map controls — not useful on paper
-  .leaflet-control-zoom,
-  .leaflet-control-custom,
-  .leaflet-control-container {
-    display: none !important;
+    // Map height is driven by the JS beforeprint handler (756px = ~200mm).
+    // The CSS just ensures nothing fights it and the container fills its parent.
+    #routescontainer {
+      width: 100% !important;
+      min-height: unset !important;
+      max-height: unset !important;
+      border-radius: 0 !important;
+
+      .leaflet-container {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0 !important;
+      }
+    }
+
+    // Keep everything on one page
+    .row.g-4.mb-4 {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    // Force Leaflet to paint tile and vector colors
+    .leaflet-container,
+    .leaflet-overlay-pane svg,
+    .leaflet-tile {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    // Keep the surface legend
+    .surface-legend {
+      display: block !important;
+    }
+
+    // Hide map controls — not useful on paper
+    .leaflet-control-zoom,
+    .leaflet-control-custom,
+    .leaflet-control-container {
+      display: none !important;
+    }
   }
 }

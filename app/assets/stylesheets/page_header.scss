@@ -1,0 +1,71 @@
+// The heading of every planner page (shared/_page_header).
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+
+  // Above Leaflet's controls, which reach z-index 1000.
+  .dropdown-menu {
+    z-index: 1020;
+  }
+}
+
+.page-header-heading {
+  // Takes the room that is left; the actions drop to their own line when there is not enough.
+  display: flex;
+  flex: 1 1 12rem;
+  gap: 0.75rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.page-header-title {
+  // Fills the space on a phone, so the next arrow sits at the edge under a thumb.
+  flex: 1 1 auto;
+  min-width: 0;
+
+  // With room to spare, the arrows stay beside the title.
+  @media (min-width: 768px) {
+    flex-grow: 0;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 3vw, 2rem);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--bs-secondary-color);
+  }
+}
+
+.page-header-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  font-size: 1rem;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+// Previous / next arrows: a full-height, thumb-sized target.
+.page-header-step {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  align-items: center;
+  min-width: 2.75rem;
+  justify-content: center;
+}

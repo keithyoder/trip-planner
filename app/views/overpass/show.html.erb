@@ -1,4 +1,4 @@
-<div class="container-fluid" 
+<div class="container-fluid py-4" 
      data-controller="overpass-map"
      data-overpass-map-route-value="<%= @route.geom.coordinates.map { |coord| [coord[1], coord[0]] } %>"
      data-overpass-map-pois-value="<%= @overpass.pois_for_map.to_json %>"
@@ -6,20 +6,15 @@
      data-overpass-map-route-id-value="<%= @route.id %>"
      data-overpass-map-import-url-value="<%= import_waypoint_trip_route_overpass_path(@trip, @route, @node_type) %>">
   
-  <div class="row">
-    <div class="col-12">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-          <h2><%= @node_type.to_s.titleize %> near <%= @route.id %></h2>
-          <p class="text-muted">Found <%= @pois.length %> locations</p>
-        </div>
-        <div>
-          <%= link_to "New Search", trip_route_overpass_index_path(@trip, @route), class: "btn btn-secondary" %>
-          <%= link_to "Back to Route", [@trip, @route], class: "btn btn-outline-secondary" %>
-        </div>
-      </div>
-    </div>
-  </div>
+  <% content_for :page_action do %>
+    <%= link_to t('.new_search'), trip_route_overpass_index_path(@trip, @route), class: "btn btn-primary" %>
+  <% end %>
+  <% content_for :page_menu do %>
+    <li><%= link_to t('.back_to_route'), [@trip, @route], class: "dropdown-item" %></li>
+  <% end %>
+  <%= render 'shared/page_header',
+             title: t('.title', category: @node_type.to_s.titleize),
+             subtitle: "#{@route.waypoint_start.name} → #{@route.waypoint_end.name} • #{t('.found', count: @pois.length)}" %>
 
   <div class="row">
     <div class="col-md-8">

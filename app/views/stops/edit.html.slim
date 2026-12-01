@@ -1,8 +1,7 @@
 .container.py-4
   .row.justify-content-center
     .col-lg-6
-      h2 = t('stops.edit.title')
-      p.text-muted = "#{l(@stop.start_time, format: :short)} – #{l(@stop.end_time, format: :short)} (#{@stop.duration_minutes} min)"
+      = render 'shared/page_header', title: t('.title'), subtitle: "#{l(@stop.start_time, format: :short)} – #{l(@stop.end_time, format: :short)} (#{@stop.duration_minutes} min)"
 
       = form_with model: @stop, local: true do |form|
         .mb-3

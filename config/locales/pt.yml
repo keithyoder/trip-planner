@@ -1,4 +1,14 @@
 pt:
+  overpass:
+    show:
+      back_to_route: "Voltar para a rota"
+      new_search: "Nova busca"
+      found:
+        other: "%{count} locais encontrados"
+        one: "1 local encontrado"
+      title: "%{category} por perto"
+    index:
+      title: "Buscar pontos de interesse"
   hello: "Olá mundo"
   date:
     formats:
@@ -33,6 +43,9 @@ pt:
         one: "1 minuto"
         other: "%{count} minutos"
   common:
+    next_day: "Próximo dia"
+    previous_day: "Dia anterior"
+    more_actions: "Mais ações"
     and: "e"
     not_available: "N/D"
     day:
@@ -127,6 +140,8 @@ pt:
     arrival_abbr: "Cheg."
     departure_abbr: "Part."
   trips:
+    new:
+      title: "Nova viagem"
     index:
       my_trips: "Minhas Viagens"
       plan_and_manage: "Planeje e gerencie suas aventuras."
@@ -192,7 +207,6 @@ pt:
       complete_trip_confirm: "Marcar esta viagem como concluída?"
       current_route: "Rota atual"
     currencies:
-      title: "Taxas de Câmbio para %{trip_name}"
       no_countries: "Nenhum país encontrado para esta viagem. Adicione pontos de parada para ver as taxas de câmbio."
       exchange_rates_header: "Taxas de Câmbio (Base: %{default_currency})"
       country: "País"
@@ -202,6 +216,8 @@ pt:
       rates_updated: "Taxas atualizadas em: %{updated_at}"
       rates_not_updated: "As taxas de câmbio ainda não foram atualizadas"
   routes:
+    new:
+      title: "Nova rota"
     index:
       title: "Rotas"
       new_route: "Nova Rota"
@@ -278,6 +294,24 @@ pt:
     update:
       success: "Parada atualizada"
   waypoints:
+    new:
+      title: "Novo ponto"
+    edit:
+      view: "Ver ponto"
+      subtitle: "Atualize os detalhes do ponto"
+      title: "Editar ponto"
+    show:
+      sequence: "Sequência %{number}"
+      back_to_route: "Voltar para a rota"
+      title: "Detalhes do ponto"
+    index:
+      total_km: "%{distance} km no total"
+      count:
+        other: "%{count} pontos"
+        one: "1 ponto"
+      filters: "Filtros"
+      new_waypoint: "Novo ponto"
+      title: "Pontos"
     overnight: "Pernoite"
     meal: "Refeição"
     ferry_boarding: "Embarque de Balsa"
@@ -577,3 +611,11 @@ pt:
       currencies: "Moedas"
       live: "Painel ao vivo"
       all_trips: "Todas as viagens"
+  trip_logs:
+    index:
+      distance: "Distância"
+      duration: "Duração"
+      max_speed: "Velocidade máxima"
+      segments: "Trechos"
+      fuel_used: "Combustível usado"
+      fuel_efficiency: "Consumo"

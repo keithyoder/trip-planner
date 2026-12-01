@@ -1,28 +1,18 @@
 .container-fluid.py-4
-  / Flash notice
-  - if notice
-    .alert.alert-success.alert-dismissible.fade.show role="alert"
-      = notice
-      button.btn-close type="button" data-bs-dismiss="alert" aria-label="Close"
   
-  .row
-    .col-12
-      / Waypoint header with title and actions
-      .d-flex.justify-content-between.align-items-center.mb-4
-        div
-          h1.display-5.fw-bold.mb-1 = @waypoint.name || "Waypoint Details"
-          p.text-muted.mb-0
-            = @waypoint.waypoint_type.to_s.titleize
-            |  - Sequence #{@waypoint.sequence}
-        
-        .btn-group role="group"
-          = link_to edit_trip_waypoint_path(@trip, @waypoint), class: "btn btn-outline-primary" do
-            i.bi.bi-pencil-square.me-2
-            | Edit
-          = link_to @waypoint.route ? trip_route_path(@trip, @waypoint.route) : trip_waypoints_path(@trip), class: "btn btn-outline-secondary" do
-            i.bi.bi-arrow-left.me-2
-            | Back
-  
+  - content_for :page_action do
+    = link_to edit_trip_waypoint_path(@trip, @waypoint), class: "btn btn-primary" do
+      i.bi.bi-pencil-square.me-2
+      = t('common.edit')
+  - if @waypoint.route
+    - content_for :page_menu do
+      li
+        = link_to trip_route_path(@trip, @waypoint.route), class: "dropdown-item" do
+          i.bi.bi-signpost-split.me-2
+          = t('.back_to_route')
+  - kind = t("waypoints.#{@waypoint.waypoint_type}", default: @waypoint.waypoint_type.to_s.titleize)
+  = render 'shared/page_header', title: @waypoint.name || t('.title'), subtitle: "#{kind} • #{t('.sequence', number: @waypoint.sequence)}"
+
   .row.g-4
     / Map section - takes full width on mobile, 8 cols on larger screens
     .col-lg-8

@@ -1,0 +1,26 @@
+/ The heading every planner page starts with: title, subtitle, one main action and a menu for the rest.
+  A page fills the optional parts with content_for before rendering this:
+  :page_action, :page_menu (its <li> items), and :page_previous / :page_next (arrows either side of the title).
+  No .btn-group or .justify-content-between: the header must lay out the same whatever the page styles do.
+.page-header.d-print-none
+  .page-header-heading
+    = content_for(:page_previous)
+    .page-header-title
+      h1
+        - if local_assigns[:icon]
+          i.bi.me-2 class=icon aria-hidden="true"
+        = title
+        - if local_assigns[:badge]
+          span.page-header-badge = badge
+      - if local_assigns[:subtitle].present?
+        p = subtitle
+    = content_for(:page_next)
+  - if content_for?(:page_action) || content_for?(:page_menu)
+    .page-header-actions
+      = content_for(:page_action)
+      - if content_for?(:page_menu)
+        .dropdown
+          button.btn.btn-outline-secondary.page-header-more type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label=t('common.more_actions')
+            i.bi.bi-three-dots aria-hidden="true"
+          ul.dropdown-menu.dropdown-menu-end
+            = content_for(:page_menu)

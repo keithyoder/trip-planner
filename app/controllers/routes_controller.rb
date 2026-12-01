@@ -75,7 +75,9 @@ class RoutesController < ApplicationController # rubocop:disable Metrics/ClassLe
     @route.destroy
 
     respond_to do |format|
-      format.html { redirect_to routes_url, notice: 'route was successfully destroyed.' }
+      format.html do
+        redirect_to trip_routes_url(@trip), notice: 'Route was successfully destroyed.', status: :see_other
+      end
       format.json { head :no_content }
     end
   end

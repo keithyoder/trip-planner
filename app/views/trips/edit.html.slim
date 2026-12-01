@@ -1,12 +1,7 @@
 .container.py-4
   .row.justify-content-center
     .col-lg-8.col-xl-7
-      / Header
-      .mb-4
-        h1.display-6.fw-bold.mb-1
-          i.bi.bi-pencil-square.me-2
-          = t('.title')
-        p.text-muted.mb-0 = t('.subtitle')
+      = render 'shared/page_header', title: t('.title'), subtitle: t('.subtitle'), icon: 'bi-pencil-square'
       
       / Form card
       .card.shadow-sm
