@@ -34,7 +34,7 @@ bin/rails 'coverage:fetch_brazil[trip_id,layer,boundary]'   # also fetch (AR/UY)
 
 ## External services
 
-- **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation: `/openelevationservice/v0/line`
+- **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation (transit legs only): `/openelevationservice/v0/line`
 - **Google Maps Directions** for transit legs (`ENV['GOOGLE_MAPS_API_KEY']`)
 - **Stadia Maps** (`osm_bright`) for web tiles. Print/PDF maps use our own map server when `MAP_SERVER_URL` is set, otherwise Stadia tiles (see Printed maps)
 - Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open-Meteo (weather), Open Exchange Rates
@@ -120,7 +120,7 @@ Google sign-in, **invite-only**: a `User` row must already exist for the Google 
 
 ### Planner layout (admin pages)
 
-Every admin page uses `layouts/application`: `planner/_header` on wide screens, a bottom tab bar (`planner/_tab_bar`) below Bootstrap's `lg`. The links live in `PlannerNavHelper`; The header names a trip only on that trip's own pages; the trip log and stops link to `Landing::CurrentTrip`, and the trip list and new trip link to none. Styles are `planner.scss`, a Sprockets stylesheet (so it can use `font-path`) listed in the asset manifest. Every page starts with `shared/_page_header` (title, one main action, a menu for the rest, filled with `content_for`), and the layout renders flash messages, so views don't. All stylesheets are bundled into every page: scope page-specific rules to the `controller-action` class on `<body>`, as `route.scss` does. Don't load `dashboard.css` on planner pages: it sets `body { overflow: hidden }`, which stops them scrolling.
+Every admin page uses `layouts/application`: `planner/_header` on wide screens, a bottom tab bar (`planner/_tab_bar`) below Bootstrap's `lg`. The links live in `PlannerNavHelper`; The header names a trip only on that trip's own pages; the trip log and stops link to `Landing::CurrentTrip`, and the trip list and new trip link to none. Styles are `planner.scss`, a Sprockets stylesheet (so it can use `font-path`) listed in the asset manifest. Every page starts with `shared/_page_header` (title, main action, then a menu for the rest, filled with `content_for`; a single extra action is a second button, not a one-item menu), and the layout renders flash messages, so views don't. All stylesheets are bundled into every page: scope page-specific rules to the `controller-action` class on `<body>`, as `route.scss` does. Don't load `dashboard.css` on planner pages: it sets `body { overflow: hidden }`, which stops them scrolling.
 
 ### Public pages (landing and login)
 
@@ -180,7 +180,7 @@ Every admin page uses `layouts/application`: `planner/_header` on wide screens, 
 **Routing**
 - Iterate route waypoints positionally with `all_waypoints[1..].each_with_index`. Don't filter with `reject(&:routing?)`, which misaligns segment indices against the ORS output.
 - A waypoint's `profile` describes how you **arrived** at it, not how you leave.
-- The ORS elevation API silently drops trailing points. After import, run `clamp_surface_indices` and `clamp_segment_way_points`.
+- The ORS elevation API silently drops points, anywhere along a line (ferry crossings, for one), while steps and surfaces refer to points by position. Never replace a route's line with its reply. ORS directions already include elevation (`elevation: true`); only Google transit legs ask for it, through `Routing::Elevation`, which writes the values onto the original points.
 
 ## Deploy and production
 

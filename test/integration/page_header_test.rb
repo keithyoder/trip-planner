@@ -38,11 +38,12 @@ class PageHeaderTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'the trip page offers to start the trip, with editing in the menu' do
+  test 'the trip page offers to start and to edit the trip, with no menu for one item' do
     get trip_path(@trip)
 
     assert_select '.page-header-actions form[action=?] button', trip_path(@trip), /Start Trip/
-    assert_select '.page-header .dropdown-menu a[href=?]', edit_trip_path(@trip)
+    assert_select '.page-header-actions > a[href=?]', edit_trip_path(@trip)
+    assert_select '.page-header .dropdown', 0
   end
 
   test 'a message shows once, on any page' do

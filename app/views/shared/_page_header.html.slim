@@ -1,5 +1,5 @@
-/ The heading every planner page starts with: title, subtitle, one main action and a menu for the rest.
-  A page fills the optional parts with content_for before rendering this:
+/ The heading every planner page starts with: title, subtitle, actions (the main one first) and a menu for the rest.
+  Use the menu only for two or more items: a single one is a second button. A page fills the optional parts with content_for before rendering this:
   :page_action, :page_menu (its <li> items), and :page_previous / :page_next (arrows either side of the title).
   No .btn-group or .justify-content-between: the header must lay out the same whatever the page styles do.
 .page-header.d-print-none

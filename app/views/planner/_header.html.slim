@@ -11,12 +11,13 @@ header.planner-header.d-print-none
 
   nav.planner-nav.d-none.d-lg-flex aria-label=t('planner.nav.label')
     - planner_primary_links.each do |link|
-      = link_to link.label, link.path, class: 'planner-link', aria: { current: ('page' if link.active) }
-    .dropdown
-      button.planner-link.dropdown-toggle type="button" data-bs-toggle="dropdown" aria-expanded="false" class=('is-active' if planner_more_active?)
-        = t('planner.nav.more')
-      ul.dropdown-menu
-        = render 'planner/more_links'
+      = link_to link.label, link.path, class: 'planner-link', aria: { current: ('page' if link.active) }, data: link.data
+    - if planner_more_links.any?
+      .dropdown
+        button.planner-link.dropdown-toggle type="button" data-bs-toggle="dropdown" aria-expanded="false" class=('is-active' if planner_more_active?)
+          = t('planner.nav.more')
+        ul.dropdown-menu
+          = render 'planner/more_links'
 
   .planner-actions.d-none.d-lg-flex
     = render 'planner/language_switch'

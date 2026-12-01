@@ -9,7 +9,6 @@ class CalculateRouteJob < ApplicationJob
 
     legs = fetch_legs(route)
     Routing::MergeService.new(route, legs).call
-    sleep(2)
     route.reload
 
     # --- TEMP DEBUG ---
@@ -28,8 +27,6 @@ class CalculateRouteJob < ApplicationJob
     Rails.logger.debug "[DEBUG] Geom points: #{route.geom.num_points}"
     # --- END TEMP DEBUG ---
 
-    Routing::OrsService.new(route).import_elevation
-    route.reload
     Routing::DurationImporter.new(route).import
 
     CalculateFuelJob.perform_later(route.trip_id)

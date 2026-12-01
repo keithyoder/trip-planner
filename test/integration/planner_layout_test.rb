@@ -24,6 +24,29 @@ class PlannerLayoutTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'the trip log is a direct link on every page, and the mocó leads to the trip list' do
+    [trip_path(@trip), trip_waypoints_path(@trip), trips_path, new_trip_path, trip_logs_path].each do |path|
+      get path
+
+      assert_select 'nav.planner-nav > a[href=?]', trip_logs_path, 1, path
+      assert_select 'nav.planner-tabs > a[href=?]', trip_logs_path, 1, path
+      assert_select '.dropdown-menu a[href=?]', trip_logs_path, 0, path
+      assert_select '.dropdown-menu a[href=?]', trips_path, 0, path
+      assert_select 'a.planner-brand[href=?]', trips_path, 1, path
+    end
+  end
+
+  test 'a single extra link is shown directly instead of behind More' do
+    get trips_path
+
+    assert_select 'nav.planner-nav > a[href=?]', dashboard_path
+    assert_select 'nav.planner-nav .dropdown', 0
+    assert_select 'nav.planner-tabs > a[href=?]', dashboard_path
+    # On phones More stays for the language and sign-out.
+    assert_select 'nav.planner-tabs .dropdown-menu .planner-lang-btn', 3
+    assert_select 'nav.planner-tabs .dropdown-divider', 0
+  end
+
   test 'marks the page being shown' do
     get trip_routes_path(@trip)
 
@@ -54,7 +77,7 @@ class PlannerLayoutTest < ActionDispatch::IntegrationTest
 
       assert_response :success, path
       assert_select 'span.planner-trip', 'Aqui no meu mocó'
-      assert_select 'nav.planner-tabs .planner-tab', 2, path
+      assert_select 'nav.planner-tabs .planner-tab', 3, path
       assert_select 'a[href=?]', trip_routes_path(@trip), 0, path
       assert_select 'a[href=?]', trip_budget_path(@trip), 0, path
     end
@@ -66,7 +89,7 @@ class PlannerLayoutTest < ActionDispatch::IntegrationTest
     get trips_path
 
     assert_response :success
-    assert_select 'nav.planner-tabs .planner-tab', 2
+    assert_select 'nav.planner-tabs .planner-tab', 3
     assert_select 'a.planner-trip', 0
   end
 end

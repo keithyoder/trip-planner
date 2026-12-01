@@ -10,11 +10,10 @@
       = button_to trip_path(@trip), method: :patch, params: { trip: { status: 'completed' } }, class: 'btn btn-outline-primary', form: { data: { turbo_confirm: t('trips.show.complete_trip_confirm') } } do
         i.bi.bi-check-circle.me-2
         = t('trips.show.complete_trip')
-  - content_for :page_menu do
-    li
-      = link_to edit_trip_path(@trip), class: "dropdown-item" do
-        i.bi.bi-pencil.me-2
-        = t('trips.show.edit_trip')
+  - content_for :page_action do
+    = link_to edit_trip_path(@trip), class: "btn btn-outline-secondary" do
+      i.bi.bi-pencil.me-2
+      = t('trips.show.edit_trip')
   = render 'shared/page_header', title: @trip.name || t('trips.show.trip_details'), badge: status_badge(@trip.status), subtitle: (t('trips.show.starting_on', date: l(@trip.start_on, format: :long)) if @trip.start_on)
 
   .row.g-4
