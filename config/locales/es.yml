@@ -330,7 +330,6 @@ es:
     forecast_label: "Pronóstico en tiempo real"
     loading: "Cargando datos meteorológicos..."
     avg_daily_rain: "lluvia diaria prom."
-    avg_wind: "viento prom."
  
     temp_summary: "Máx %{high}°C%{high_range} · Mín %{low}°C%{low_range}"
  
@@ -402,7 +401,6 @@ es:
     wind: "Viento"
     avg_wind: "Viento promedio"
     max_gust: "Ráfagas máximas"
-    humidity: "Humedad"
     climate_normal_note: "Basado en promedios climáticos de %{years} años para esta fecha."
     legend_warm: "Año cálido"
     legend_cold: "Año frío"
@@ -571,3 +569,15 @@ es:
     subtitle: "El diario del viaje y el seguimiento en vivo son para quienes fueron invitados."
     hint: "Usa la cuenta de Google a la que llegó tu invitación."
     error_title: "No pudimos iniciar tu sesión."
+  planner:
+    nav:
+      label: "Principal"
+      overview: "Resumen"
+      routes: "Rutas"
+      trip_log: "Bitácora"
+      more: "Más"
+      waypoints: "Puntos"
+      budget: "Presupuesto"
+      currencies: "Monedas"
+      live: "Panel en vivo"
+      all_trips: "Todos los viajes"

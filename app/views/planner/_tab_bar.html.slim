@@ -1,0 +1,18 @@
+/ Phone navigation, fixed within thumb reach. "More" opens upwards.
+nav.planner-tabs.d-lg-none.d-print-none aria-label=t('planner.nav.label')
+  - planner_primary_links.each do |link|
+    = link_to link.path, class: 'planner-tab', aria: { current: ('page' if link.active) } do
+      i.bi class=link.icon aria-hidden="true"
+      span = link.label
+  .dropup
+    button.planner-tab type="button" data-bs-toggle="dropdown" aria-expanded="false" class=('is-active' if planner_more_active?)
+      i.bi.bi-three-dots aria-hidden="true"
+      span = t('planner.nav.more')
+    ul.dropdown-menu.dropdown-menu-end
+      = render 'planner/more_links'
+      li
+        hr.dropdown-divider
+      li.px-3.py-1
+        = render 'planner/language_switch'
+      li
+        = button_to t('auth.sign_out'), destroy_user_session_path, method: :delete, class: 'dropdown-item', data: { turbo: false }

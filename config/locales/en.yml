@@ -334,7 +334,6 @@ en:
     forecast_label: "Live forecast"
     loading: "Loading weather data..."
     avg_daily_rain: "avg daily rain"
-    avg_wind: "avg wind"
  
     temp_summary: "High %{high}°C%{high_range} · Low %{low}°C%{low_range}"
  
@@ -406,7 +405,6 @@ en:
     wind: "Wind"
     avg_wind: "Avg wind"
     max_gust: "Max gusts"
-    humidity: "Humidity"
     climate_normal_note: "Based on %{years}-year climate averages for this calendar date."
     legend_warm: "Warm year"
     legend_cold: "Cool year"
@@ -575,3 +573,15 @@ en:
     subtitle: "The trip diary and live tracking are for invited people."
     hint: "Use the Google account your invitation was sent to."
     error_title: "We couldn't log you in."
+  planner:
+    nav:
+      label: "Main"
+      overview: "Overview"
+      routes: "Routes"
+      trip_log: "Trip log"
+      more: "More"
+      waypoints: "Waypoints"
+      budget: "Budget"
+      currencies: "Currencies"
+      live: "Live dashboard"
+      all_trips: "All trips"

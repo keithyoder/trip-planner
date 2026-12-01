@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 class TripsController < ApplicationController
-  layout 'welcome'
   before_action :set_trip, only: %i[show edit update destroy]
 
   # GET /trips or /trips.json
@@ -81,7 +80,7 @@ class TripsController < ApplicationController
     timestamp = Money.default_bank.rates_timestamp
     @rates_updated_at = timestamp ? Time.at(timestamp) : nil
     @exchange_rates = @countries.map do |country|
-      currency = Waypoint::COUNTRY_CURRENCY[country.name.to_sym]
+      currency = CountryCurrency.for(country.name)
       next unless currency
 
       {

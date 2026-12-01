@@ -1,0 +1,5 @@
+- planner_more_links.each do |link|
+  li
+    = link_to link.path, class: 'dropdown-item', aria: { current: ('page' if link.active) }, data: link.data do
+      i.bi.me-2 class=link.icon aria-hidden="true"
+      = link.label

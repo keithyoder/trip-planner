@@ -335,7 +335,6 @@ pt:
     forecast_label: "Previsão em tempo real"
     loading: "Carregando dados meteorológicos..."
     avg_daily_rain: "chuva diária méd."
-    avg_wind: "vento méd."
  
     temp_summary: "Máx %{high}°C%{high_range} · Mín %{low}°C%{low_range}"
  
@@ -407,7 +406,6 @@ pt:
     wind: "Vento"
     avg_wind: "Vento médio"
     max_gust: "Rajadas máximas"
-    humidity: "Umidade"
     climate_normal_note: "Baseado nas médias climáticas de %{years} anos para esta data do calendário."
     legend_warm: "Ano quente"
     legend_cold: "Ano frio"
@@ -576,3 +574,15 @@ pt:
     subtitle: "O diário da viagem e o rastreio ao vivo são para quem foi convidado."
     hint: "Use a conta Google que recebeu o convite."
     error_title: "Não foi possível entrar."
+  planner:
+    nav:
+      label: "Principal"
+      overview: "Visão geral"
+      routes: "Rotas"
+      trip_log: "Diário"
+      more: "Mais"
+      waypoints: "Pontos"
+      budget: "Orçamento"
+      currencies: "Moedas"
+      live: "Painel ao vivo"
+      all_trips: "Todas as viagens"

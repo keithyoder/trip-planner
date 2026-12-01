@@ -1,0 +1,4 @@
+.planner-lang role="group" aria-label=t('landing.language')
+  - public_language_choices.each do |code, label, name|
+    = button_to label, locale_path(locale: code), method: :post, class: 'planner-lang-btn', lang: code,
+      data: { turbo: false }, aria: { label: name, pressed: (I18n.locale.to_s == code).to_s }

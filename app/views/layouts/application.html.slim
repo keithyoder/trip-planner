@@ -1,0 +1,22 @@
+/ The planner: every admin page. The public and viewer pages use `public`, and
+/ the dashboard still uses `welcome`.
+doctype html
+html lang=public_html_lang
+  head
+    meta charset="utf-8"
+    title = content_for?(:title) ? yield(:title) : t('landing.brand')
+    / viewport-fit=cover makes iPhones report the home-indicator inset the tab bar pads itself with.
+    meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"
+    = csrf_meta_tags
+    = csp_meta_tag
+    = favicon_link_tag 'landing/avatar-128.png', type: 'image/png'
+    / Before ours, so the app's own map styles win.
+    = stylesheet_link_tag 'leaflet', 'data-turbo-track': 'reload'
+    = stylesheet_link_tag 'application', 'data-turbo-track': 'reload'
+    = stylesheet_link_tag 'planner', 'data-turbo-track': 'reload'
+    = javascript_include_tag 'application', 'data-turbo-track': 'reload', defer: true
+
+  body.planner class="#{controller_name}-#{action_name}"
+    = render 'planner/header'
+    = yield
+    = render 'planner/tab_bar'

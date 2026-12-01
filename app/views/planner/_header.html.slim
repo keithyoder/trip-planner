@@ -1,0 +1,23 @@
+/ On phones this is only the brand and the trip's name: navigation, language and
+/ sign-out move to the tab bar. No .btn-group or .justify-content-between here,
+/ because the page stylesheets restyle both everywhere.
+header.planner-header.d-print-none
+  = link_to trips_path, class: 'planner-brand', title: t('planner.nav.all_trips') do
+    = image_tag 'landing/avatar-128.png', alt: t('planner.nav.all_trips'), width: 36, height: 36
+  - if planner_trip
+    = link_to planner_trip.name, trip_path(planner_trip), class: 'planner-trip'
+  - else
+    span.planner-trip = t('landing.brand')
+
+  nav.planner-nav.d-none.d-lg-flex aria-label=t('planner.nav.label')
+    - planner_primary_links.each do |link|
+      = link_to link.label, link.path, class: 'planner-link', aria: { current: ('page' if link.active) }
+    .dropdown
+      button.planner-link.dropdown-toggle type="button" data-bs-toggle="dropdown" aria-expanded="false" class=('is-active' if planner_more_active?)
+        = t('planner.nav.more')
+      ul.dropdown-menu
+        = render 'planner/more_links'
+
+  .planner-actions.d-none.d-lg-flex
+    = render 'planner/language_switch'
+    = button_to t('auth.sign_out'), destroy_user_session_path, method: :delete, class: 'planner-signout', data: { turbo: false }
