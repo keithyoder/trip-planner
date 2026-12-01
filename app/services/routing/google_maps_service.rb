@@ -80,7 +80,8 @@ module Routing
 
       LegResult.new(
         profile: 'transit',
-        coordinates: coordinates,
+        # Google sends no elevation, so the zeros above are replaced here.
+        coordinates: Elevation.new.fill(coordinates),
         segments: [{ steps: steps, distance: leg_distance(leg), duration: leg_duration(leg) }],
         surfaces_values: step_surfaces
       )

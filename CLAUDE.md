@@ -34,7 +34,7 @@ bin/rails 'coverage:fetch_brazil[trip_id,layer,boundary]'   # also fetch (AR/UY)
 
 ## External services
 
-- **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation: `/openelevationservice/v0/line`
+- **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation (transit legs only): `/openelevationservice/v0/line`
 - **Google Maps Directions** for transit legs (`ENV['GOOGLE_MAPS_API_KEY']`)
 - **Stadia Maps** (`osm_bright`) for web tiles. Print/PDF maps use our own map server when `MAP_SERVER_URL` is set, otherwise Stadia tiles (see Printed maps)
 - Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open-Meteo (weather), Open Exchange Rates
@@ -180,7 +180,7 @@ Every admin page uses `layouts/application`: `planner/_header` on wide screens, 
 **Routing**
 - Iterate route waypoints positionally with `all_waypoints[1..].each_with_index`. Don't filter with `reject(&:routing?)`, which misaligns segment indices against the ORS output.
 - A waypoint's `profile` describes how you **arrived** at it, not how you leave.
-- The ORS elevation API silently drops trailing points. After import, run `clamp_surface_indices` and `clamp_segment_way_points`.
+- The ORS elevation API silently drops points, anywhere along a line (ferry crossings, for one), while steps and surfaces refer to points by position. Never replace a route's line with its reply. ORS directions already include elevation (`elevation: true`); only Google transit legs ask for it, through `Routing::Elevation`, which writes the values onto the original points.
 
 ## Deploy and production
 
