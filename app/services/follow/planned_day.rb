@@ -105,10 +105,11 @@ module Follow
       @peak = build_peak
     end
 
-    # Leaflet wants [lat, lon]; thinned so the page does not carry every point.
+    # [[lat, lon], ...] for the map; thinned so the page does not carry every point.
     def line
-      step = [route.geom.points.size / 400, 1].max
-      route.geom.points.each_slice(step).map { |slice| [slice.first.y.round(5), slice.first.x.round(5)] }
+      @line ||= Routing::SimplifiedLines.call(
+        Route.where(id: route.id), tolerance: Routing::SimplifiedLines::DAY_TOLERANCE
+      ).first
     end
 
     def sun

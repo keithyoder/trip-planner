@@ -10,7 +10,11 @@ class TripsController < ApplicationController
   end
 
   # GET /trips/1 or /trips/1.json
-  def show; end
+  def show
+    # Not @trip.track: that merges every route at full detail, which is slow to
+    # build and far heavier than a whole-trip map needs.
+    @route_lines = Routing::SimplifiedLines.call(@trip.routes, tolerance: Routing::SimplifiedLines::TRIP_TOLERANCE)
+  end
 
   # GET /trips/new
   def new
