@@ -47,6 +47,16 @@ module Renderer
       # silently dropped.
       INSET_SHRINK_FACTOR = 0.85
       INSET_MARGIN = 10.0
+      # Where POIs are packed so tight that icons would pile up at INSET_METERS_PER_POINT
+      # (Machu Picchu's viewpoints, a few dozen metres apart), the box grows until the
+      # closest pair is INSET_CLUSTER_PIXEL_THRESHOLD apart, but never past these. The
+      # span floor drops too, so a small cluster zooms in instead of showing 400 m around.
+      INSET_CROWDED_MAX_SIZE = 300.0
+      INSET_CROWDED_MIN_METERS_PER_POINT = 1.0
+      CROWDED_MIN_SPAN_DEG = 0.0015
+      # Pairs closer than this are the same place listed twice (a station visited on the
+      # way out and back), which no zoom would pull apart.
+      SAME_PLACE_METERS = 5.0
       # Zoom is intentionally left to TileMosaicFetcher's own auto-
       # selection (see fetch_basemap / choose_zoom) rather than fixed --
       # a fixed zoom covers the same real-world area per tile regardless
@@ -274,10 +284,36 @@ module Renderer
         lon_span_m = lon_span_deg * km_per_deg_lon * 1000.0
         lat_span_m = lat_span_deg * Renderer::Map::PageGeometry::KM_PER_DEG_LAT * 1000.0
 
-        width = (lon_span_m / INSET_METERS_PER_POINT).clamp(INSET_MIN_SIZE, INSET_MAX_SIZE)
-        height = (lat_span_m / INSET_METERS_PER_POINT).clamp(INSET_MIN_SIZE, INSET_MAX_SIZE)
+        meters_per_point = meters_per_point_for(cluster_waypoints)
+        max_size = meters_per_point < INSET_METERS_PER_POINT ? INSET_CROWDED_MAX_SIZE : INSET_MAX_SIZE
+        width = (lon_span_m / meters_per_point).clamp(INSET_MIN_SIZE, max_size)
+        height = (lat_span_m / meters_per_point).clamp(INSET_MIN_SIZE, max_size)
 
         [width, height]
+      end
+
+      # The ground scale for a cluster: the normal one, or finer when its closest pair of
+      # places would otherwise sit closer together than their icons are wide.
+      def meters_per_point_for(cluster_waypoints)
+        closest = closest_pair_meters(cluster_waypoints)
+        return INSET_METERS_PER_POINT unless closest
+
+        (closest / INSET_CLUSTER_PIXEL_THRESHOLD)
+          .clamp(INSET_CROWDED_MIN_METERS_PER_POINT, INSET_METERS_PER_POINT)
+      end
+
+      def crowded?(cluster_waypoints)
+        meters_per_point_for(cluster_waypoints) < INSET_METERS_PER_POINT
+      end
+
+      # Metres between the two closest distinct places, or nil if there aren't two.
+      def closest_pair_meters(cluster_waypoints)
+        km_per_deg = Renderer::Map::PageGeometry::KM_PER_DEG_LAT * 1000.0
+        cos_lat = Math.cos(cluster_waypoints.first.lonlat.y * Math::PI / 180)
+        distances = cluster_waypoints.combination(2).map do |first, second|
+          Math.hypot((first.lonlat.x - second.lonlat.x) * cos_lat, first.lonlat.y - second.lonlat.y) * km_per_deg
+        end
+        distances.reject { |meters| meters < SAME_PLACE_METERS }.min
       end
 
       def north_arrow_reserved_rect(area)
@@ -394,8 +430,9 @@ module Renderer
         lon_min, lon_max = lons.minmax
         lat_min, lat_max = lats.minmax
 
-        lon_span = [lon_max - lon_min, MIN_INSET_SPAN_DEG].max * (1 + (2 * INSET_BBOX_PAD_FRACTION))
-        lat_span = [lat_max - lat_min, MIN_INSET_SPAN_DEG].max * (1 + (2 * INSET_BBOX_PAD_FRACTION))
+        floor = crowded?(cluster_waypoints) ? CROWDED_MIN_SPAN_DEG : MIN_INSET_SPAN_DEG
+        lon_span = [lon_max - lon_min, floor].max * (1 + (2 * INSET_BBOX_PAD_FRACTION))
+        lat_span = [lat_max - lat_min, floor].max * (1 + (2 * INSET_BBOX_PAD_FRACTION))
         center_lon = (lon_min + lon_max) / 2.0
         center_lat = (lat_min + lat_max) / 2.0
 
