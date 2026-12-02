@@ -26,8 +26,8 @@ module Trips
 
       stops.each_with_object([]) do |gas_stop, updated|
         current_km = driving_km_at(gas_stop)
-        gas_stop.waypoint.update!(toll: litres_for_segment(current_km - previous_km))
-        updated << gas_stop.waypoint
+        gas_stop.update!(toll: litres_for_segment(current_km - previous_km))
+        updated << gas_stop
         previous_km = current_km
       end
     end
@@ -42,18 +42,37 @@ module Trips
     end
 
     # { waypoint id => cumulative driving km on arriving there }, over the trip's routes in order.
+    # Waypoints are loaded once and sliced per route: Route#waypoints would query for each of
+    # the trip's routes (dozens of them).
     def driving_km_by_waypoint
       @driving_km_by_waypoint ||= begin
+        waypoints = @trip.waypoints.order(:sequence).to_a
+        sequence_of = waypoints.to_h { |waypoint| [waypoint.id, waypoint.sequence] }
+        routes = @trip.routes.without_geom.sort_by { |route| sequence_of.fetch(route.waypoint_start_id) }
         metres = 0.0
-        routes = @trip.routes.without_geom.includes(:waypoint_start).sort_by { |route| route.waypoint_start.sequence }
         routes.each_with_object({}) do |route, kilometres|
-          route.waypoints.to_a[1..].each_with_index do |arriving, index|
-            # A route that isn't calculated yet has no segments: it counts as zero km for now.
-            metres += route.segments.fetch(index)['distance'].to_f if route.segments.present? && drives_to?(arriving)
-            kilometres[arriving.id] = metres / 1000.0
+          range = (sequence_of.fetch(route.waypoint_start_id) + 1)..sequence_of.fetch(route.waypoint_end_id)
+          arriving = waypoints.select { |waypoint| range.cover?(waypoint.sequence) }
+          legs = usable_legs(route, arriving)
+          arriving.each_with_index do |waypoint, index|
+            metres += legs[index]['distance'].to_f if legs && drives_to?(waypoint)
+            kilometres[waypoint.id] = metres / 1000.0
           end
         end
       end
+    end
+
+    # The route's segments when they line up one-to-one with its waypoints. A route with none
+    # is not calculated yet; one with a different count was edited since it was calculated
+    # (a waypoint added), so its legs can't be matched to waypoints. Both count as zero km
+    # for now, and the stale one is logged.
+    def usable_legs(route, arriving)
+      return if route.segments.blank?
+      return route.segments if route.segments.size == arriving.size
+
+      Rails.logger.warn("[FuelCalculator] route #{route.id} has #{route.segments.size} segments for " \
+                        "#{arriving.size} legs; counting it as 0 km until it is recalculated")
+      nil
     end
 
     # A waypoint's profile says how you arrive at it, so a leg burns fuel only when it
@@ -63,9 +82,9 @@ module Trips
     end
 
     def gas_stops
-      @gas_stops ||= @trip.waypoint_distances
-                          .where(waypoint_type: :gas_station)
-                          .order(:sequence)
+      # Waypoints themselves, not the waypoint_distances view: its distances are no longer used here
+      # and it measures every route's geometry on each query.
+      @gas_stops ||= @trip.waypoints.where(waypoint_type: :gas_station).order(:sequence).to_a
     end
 
     def litres_for_segment(km)

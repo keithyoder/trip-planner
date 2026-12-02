@@ -52,6 +52,23 @@ module Trips
       assert_equal 0.0, Waypoint.find(ids.last).toll.to_f
     end
 
+    test 'a route edited since it was calculated counts as zero km instead of misaligning legs' do
+      trip = Trip.create!(name: 'fuel test', start_on: Date.new(2027, 4, 1), fuel_consumption_l_per_100km: 10)
+      ids = [insert(trip, 1, profile: 'driving-car'),
+             insert(trip, 2, profile: 'driving-car', type: Waypoint.waypoint_types[:gas_station]),
+             insert(trip, 3, profile: 'driving-car')]
+      # One segment for two legs: a waypoint was added after the route was calculated.
+      ActiveRecord::Base.connection.execute(<<~SQL.squish)
+        INSERT INTO routes (waypoint_start_id, waypoint_end_id, trip_id, segments, geom, created_at, updated_at)
+        VALUES (#{ids.first}, #{ids.last}, #{trip.id}, '[{"distance": 100000, "duration": 1, "steps": []}]'::jsonb,
+          ST_GeogFromText('SRID=4326;LINESTRING ZM(-46.6 -23 0 0, -46.6 -24 0 1)'), now(), now())
+      SQL
+
+      FuelCalculator.new(trip).calculate
+
+      assert_equal 0.0, Waypoint.find(ids[1]).toll.to_f
+    end
+
     test 'a gas stop on no route raises instead of counting zero' do
       trip = Trip.create!(name: 'fuel test', start_on: Date.new(2027, 4, 1), fuel_consumption_l_per_100km: 10)
       insert(trip, 1, profile: 'driving-car', type: Waypoint.waypoint_types[:gas_station])
