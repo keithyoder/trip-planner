@@ -140,6 +140,7 @@ es:
     stops: "Paradas"
     arrival_abbr: "Lleg."
     departure_abbr: "Sal."
+    clock_change: "Reloj %{amount}"
   trips:
     new:
       title: "Nuevo viaje"
