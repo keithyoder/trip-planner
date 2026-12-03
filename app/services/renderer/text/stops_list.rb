@@ -50,12 +50,13 @@ module Renderer
         end
 
         waypoints.each do |wp|
-          arrival, departure = @waypoint_times[wp.id]&.values_at(:arrival, :departure)
+          arrival, departure, clock_change = @waypoint_times[wp.id]&.values_at(:arrival, :departure, :clock_change)
           weather = weather_for(wp, arrival || departure)
 
           detail = [
             arrival && "#{arrival_abbr} #{localized_time(arrival)}",
             departure && "#{departure_abbr} #{localized_time(departure)}",
+            clock_change && Renderer::Text::WaypointTimes.clock_change_label(clock_change, locale: @locale),
             weather
           ].compact.join(" \u00B7 ")
 

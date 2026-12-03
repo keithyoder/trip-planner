@@ -115,21 +115,23 @@ class DirectionsPresenter
     end
   end
 
+  # Arrival (and the leave time when there is a stop) on the clock where the
+  # waypoint is, with a note where the clock changes.
   def build_arrival_time(segment, waypoint)
-    return nil unless @route.start_time && segment
+    return nil unless segment
 
-    last_wp_idx = segment['steps'].last&.dig('way_points', -1)
-    return nil unless last_wp_idx && coordinates[last_wp_idx]&.[](3)
+    entry = times.call[waypoint.id]
+    return nil unless entry&.dig(:arrival)
 
-    base      = Time.at(@route.start_time % 86_400.0).utc
-    arrival   = base + coordinates[last_wp_idx][3]
-    departure = arrival + waypoint.delay.to_i
+    text = I18n.l(entry[:arrival], format: :time)
+    text = "#{text} – #{I18n.l(entry[:departure], format: :time)}" if entry[:departure] && waypoint.delay.to_i.positive?
+    return text unless entry[:clock_change]
 
-    if waypoint.delay.to_i.positive?
-      "#{I18n.l(arrival, format: :time)} – #{I18n.l(departure, format: :time)}"
-    else
-      I18n.l(arrival, format: :time)
-    end
+    "#{text} · #{Renderer::Text::WaypointTimes.clock_change_label(entry[:clock_change], locale: I18n.locale)}"
+  end
+
+  def times
+    @times ||= Renderer::Text::WaypointTimes.new(@route)
   end
 
   # When the immediately next waypoint is a routing waypoint, ORS still produces
@@ -150,6 +152,7 @@ class DirectionsPresenter
   end
 
   def build_steps(segment)
+    segment_index = (@route.segments || []).index { |candidate| candidate.equal?(segment) }
     segment['steps']
       .select { |step| step['distance'].to_f > MIN_STEP_DISTANCE || step['distance'].to_f.zero? }
       .map do |step|
@@ -160,20 +163,16 @@ class DirectionsPresenter
           instruction: step['instruction'],
           distance: distance.positive? ? Units::Distance.new(distance) : nil,
           speed: distance.positive? && duration.positive? ? Units::Speed.new(distance / duration) : nil,
-          time: step_time(step),
+          time: step_time(step, segment_index),
           lat: coord&.[](1),
           lon: coord&.[](0)
         )
       end
   end
 
-  def step_time(step)
-    return nil unless @route.start_time
-
-    elapsed = coordinates[step['way_points'].last]&.[](3)
-    return nil unless elapsed
-
-    (Time.at(@route.start_time % 86_400.0).utc + elapsed).strftime('%H:%M')
+  def step_time(step, segment_index)
+    time = times.step_time(segment_index, step['way_points'].last)
+    time&.strftime('%H:%M')
   end
 
   def segment_class_for(next_waypoint)
