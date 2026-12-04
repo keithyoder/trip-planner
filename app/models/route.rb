@@ -109,7 +109,7 @@ class Route < ApplicationRecord
   # all trip waypoints have been loaded in memory (e.g. from the controller).
   #
   # @param preloaded_waypoints [Array<Waypoint>, nil]
-  # @yield [Waypoint] the arriving waypoint for each leg
+  # @yield [Waypoint] the waypoint that says what kind of leg it is, see #leg_waypoint
   # @return [Float] total seconds
   def leg_duration_for(preloaded_waypoints: nil, &condition)
     sum_legs('duration', preloaded_waypoints, &condition)
@@ -120,27 +120,6 @@ class Route < ApplicationRecord
   # @return [Float] metres
   def leg_distance_for(preloaded_waypoints: nil, &condition)
     sum_legs('distance', preloaded_waypoints, &condition)
-  end
-
-  # Sums segment distances for legs whose arriving waypoint is a driving leg
-  # (excludes ferry crossings, foot-hiking legs, and transit legs).
-  #
-  # Accepts an optional +preloaded_waypoints+ array to avoid DB queries when
-  # all trip waypoints have been loaded in memory (e.g. from the controller).
-  #
-  # @param preloaded_waypoints [Array<Waypoint>, nil]
-  # @return [Float] driving distance in metres
-  def driving_distance_meters(preloaded_waypoints: nil)
-    return 0.0 unless segments.present?
-
-    arriving_waypoints_for(preloaded_waypoints).each_with_index.sum do |arriving_waypoint, i|
-      next 0.0 unless arriving_waypoint && !arriving_waypoint.routing?
-      next 0.0 if arriving_waypoint.ferry_disembarkment?
-      next 0.0 if arriving_waypoint.profile.start_with?('foot-')
-      next 0.0 if arriving_waypoint.transit?
-
-      segments[i]['distance'].to_f
-    end
   end
 
   # A route can only have its status changed once every earlier route in
@@ -165,12 +144,23 @@ class Route < ApplicationRecord
     arriving_wps = arriving_waypoints_for(preloaded_waypoints)
 
     segments.each_with_index.sum do |segment, i|
-      arriving_waypoint = arriving_wps[i]
-      next 0.0 unless arriving_waypoint && !arriving_waypoint.routing?
-      next 0.0 unless yield(arriving_waypoint)
+      next 0.0 unless arriving_wps[i] && yield(leg_waypoint(arriving_wps, i))
 
       segment[measure].to_f
     end
+  end
+
+  # The waypoint that says what kind of leg arrives at arriving_wps[index].
+  # Every leg counts, but a routing waypoint only shapes the line: a ferry is
+  # known by the type of the waypoint it lands at, so a leg ending at a routing
+  # point is classed by the next real stop reached the same way. Where the way
+  # of travelling changes at the routing point, the point speaks for itself.
+  def leg_waypoint(arriving_wps, index)
+    waypoint = arriving_wps[index]
+    return waypoint unless waypoint.routing?
+
+    stop = arriving_wps.drop(index + 1).find { |ahead| !ahead.routing? }
+    stop && stop.profile == waypoint.profile ? stop : waypoint
   end
 
   # Returns the arriving waypoints (all except the departure) for segment

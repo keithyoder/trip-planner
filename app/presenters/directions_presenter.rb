@@ -54,63 +54,28 @@ class DirectionsPresenter
   def build_rows
     all_waypoints = @route.waypoints.to_a
     segments      = @route.segments || []
+    stops         = all_waypoints.each_index.reject { |i| all_waypoints[i].routing? }
 
-    # departing_seg_for[sequence] → segment index (steps shown under departure)
-    # arriving_seg_for[sequence]  → segment index (arrival time shown here)
-    #
-    # Every consecutive non-routing pair produces one segment — ORS for
-    # driving/walking legs, GoogleMaps for transit legs.
-    departing_seg_for = {}
-    arriving_seg_for  = {}
-    seg_idx = 0
+    stops.each_with_index.map do |idx, n|
+      waypoint = all_waypoints[idx]
+      next_idx = stops[n + 1]
 
-    # Walk every consecutive pair to keep seg_idx in sync with ORS — routing
-    # waypoints are transparent pass-throughs so ORS still emits a segment for
-    # each pair (including pairs that touch a routing waypoint). We only write
-    # into the display maps for non-routing endpoints, but we always increment
-    # seg_idx so the indices stay aligned with the segments array.
-    all_waypoints.each_cons(2) do |a, b|
-      departing_seg_for[a.sequence] = seg_idx unless a.routing?
-      arriving_seg_for[b.sequence]  = seg_idx unless b.routing?
-      seg_idx += 1
-    end
-
-    first_row = true
-
-    all_waypoints.each_with_index.filter_map do |waypoint, idx|
-      next if waypoint.routing?
-
-      is_first = first_row
-      first_row = false
-
-      next_wp = all_waypoints[(idx + 1)..].find { |wp| !wp.routing? }
-      prev_wp = all_waypoints[0...idx].reverse.find { |wp| !wp.routing? }
-
-      incoming_idx     = arriving_seg_for[waypoint.sequence]
-      incoming_segment = incoming_idx ? segments[incoming_idx] : nil
-
-      outgoing_idx     = departing_seg_for[waypoint.sequence]
-      outgoing_segment = outgoing_idx ? segments[outgoing_idx] : nil
-
-      # arriving_profile drives the badge shown on this row.
-      # - nil if this is the first waypoint (no leg arrived here)
-      # - waypoint.profile if a segment arrived here (walking/driving/transit)
+      # segments[i] runs from waypoint i to waypoint i + 1, routing waypoints
+      # included, so one row's directions can span several of them.
+      incoming_segment = idx.positive? ? segments[idx - 1] : nil
+      outgoing         = next_idx ? segments[idx...next_idx].to_a : []
 
       Row.new(
         waypoint: waypoint,
         index: idx,
-        first: is_first,
+        first: n.zero?,
         arrival_time: build_arrival_time(incoming_segment, waypoint),
         transit: waypoint.transit?,
-        arriving_profile: prev_wp.nil? ? nil : waypoint.profile,
-        segment: outgoing_segment,
-        steps: if outgoing_segment
-                 build_steps_for_row(outgoing_segment, all_waypoints, idx, segments,
-                                     departing_seg_for)
-               else
-                 []
-               end,
-        segment_class: segment_class_for(next_wp)
+        # nil for the first row: no leg arrived there
+        arriving_profile: n.zero? ? nil : waypoint.profile,
+        segment: outgoing.first,
+        steps: build_leg_steps(outgoing, idx),
+        segment_class: segment_class_for(next_idx && all_waypoints[next_idx])
       )
     end
   end
@@ -134,26 +99,19 @@ class DirectionsPresenter
     @times ||= Renderer::Text::WaypointTimes.new(@route)
   end
 
-  # When the immediately next waypoint is a routing waypoint, ORS still produces
-  # two separate segments (one per non-routing pair) that should display as a
-  # single continuous set of directions. Merge their steps transparently.
-  def build_steps_for_row(outgoing_segment, all_waypoints, idx, segments, departing_seg_for)
-    next_wp = all_waypoints[idx + 1]
-
-    if next_wp&.routing?
-      routing_next     = all_waypoints[(idx + 2)..].find { |wp| !wp.routing? }
-      continuation_idx = routing_next && departing_seg_for[routing_next.sequence]
-      continuation_seg = continuation_idx ? segments[continuation_idx] : nil
-
-      return build_steps(outgoing_segment) + build_steps(continuation_seg) if continuation_seg
+  # The directions from one stop to the next. Where routing waypoints split the
+  # way into several segments they read as one, so the "arrive" step the router
+  # puts at the end of each part but the last is left out.
+  def build_leg_steps(parts, first_index)
+    parts.each_with_index.flat_map do |segment, n|
+      steps = segment['steps']
+      steps = steps[...-1] if n < parts.size - 1 && steps.last && steps.last['distance'].to_f.zero?
+      build_steps(steps, first_index + n)
     end
-
-    build_steps(outgoing_segment)
   end
 
-  def build_steps(segment)
-    segment_index = (@route.segments || []).index { |candidate| candidate.equal?(segment) }
-    segment['steps']
+  def build_steps(steps, segment_index)
+    steps
       .select { |step| step['distance'].to_f > MIN_STEP_DISTANCE || step['distance'].to_f.zero? }
       .map do |step|
         coord    = coordinates[step['way_points'].first]
