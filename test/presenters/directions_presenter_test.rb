@@ -4,6 +4,7 @@ require 'test_helper'
 
 class DirectionsPresenterTest < ActiveSupport::TestCase
   include LandingTripHelpers
+  include LegHelpers
 
   FakeLine = Struct.new(:coordinates)
   FakeSequence = Struct.new(:start_time_sequence)
@@ -33,10 +34,37 @@ class DirectionsPresenterTest < ActiveSupport::TestCase
     Boundary.define_singleton_method(:timezone_at) do |lon, _lat|
       lon > -66.7 ? 'America/Porto_Velho' : 'America/Rio_Branco'
     end
-    rows = DirectionsPresenter.new(@route).rows
-    assert_equal %w[09:00 11:00 13:00], rows.first.steps.map(&:time)
-    assert_equal '01:00 PM · Clock +1 h', rows.last.arrival_time
+    # Requests in other tests leave their locale behind, and this one reads English.
+    I18n.with_locale(:en) do
+      rows = DirectionsPresenter.new(@route).rows
+      assert_equal %w[09:00 11:00 13:00], rows.first.steps.map(&:time)
+      assert_equal '01:00 PM · Clock +1 h', rows.last.arrival_time
+    end
   ensure
     Boundary.define_singleton_method(:timezone_at, original)
+  end
+
+  test 'joins the directions on both sides of routing waypoints, in order' do
+    waypoints = leg_waypoints([:overnight, 'driving-car'], [:routing, 'driving-car'], [:routing, 'driving-car'],
+                              [:attraction, 'driving-car'], [:overnight, 'driving-car'])
+    rows = rows_without_times(leg_route(waypoints, leg_segments(1000, 2000, 3000, 4000)))
+
+    assert_equal(%w[wp0 wp3 wp4], rows.map { |row| row.waypoint.name })
+    assert_equal(['go 1000', 'go 2000', 'go 3000', 'arrive 3000'], rows[0].steps.map(&:instruction))
+    assert_equal(['go 4000', 'arrive 4000'], rows[1].steps.map(&:instruction))
+    assert_empty rows[2].steps
+  end
+
+  private
+
+  # The clock times need a dated, drawn route; these tests are only about which steps are listed.
+  def rows_without_times(route)
+    presenter = DirectionsPresenter.new(route)
+    clock = Object.new
+    def clock.call = {}
+    def clock.step_time(*) = nil
+    presenter.define_singleton_method(:times) { clock }
+    presenter.define_singleton_method(:coordinates) { [[0, 0], [0, 0]] }
+    presenter.rows
   end
 end
