@@ -23,7 +23,7 @@ module Renderer
       # @return [Float] y position the next section should start at --
       #   unchanged from `top` if this route has no stops to show.
       def draw(pdf, top, x:, width:)
-        waypoints = @route.waypoints.to_a.reject(&:routing?)
+        waypoints = stops
         return top if waypoints.blank?
 
         pdf.font_size(11) do
@@ -33,23 +33,17 @@ module Renderer
         y = top - 18
         icon_size = 8
         detail_line_height = 9
-        name_detail_gap = 6
-        row_gap = 6
         text_x = x + icon_size + 4
         text_width = width - icon_size - 4
 
         arrival_abbr = I18n.t('day_plan.arrival_abbr', locale: @locale)
         departure_abbr = I18n.t('day_plan.departure_abbr', locale: @locale)
 
-        # Reference single-line height, measured once (font/size are fixed
-        # for the whole list) -- used below to detect whether a given name
-        # actually wrapped to 2+ lines, so the extra gap only applies where
-        # it's needed rather than padding every row uniformly.
-        single_line_height = pdf.font_size(8) do
-          pdf.font('DejaVuSans', style: :bold) { pdf.height_of('Ag', width: 1000) }
-        end
+        name_heights = waypoints.map { |wp| name_height(pdf, wp.name, text_width) }
+        row_gap = row_gap_for(name_heights.sum { |h| h + detail_line_height }, waypoints.size,
+                              y - pdf.bounds.bottom)
 
-        waypoints.each do |wp|
+        waypoints.zip(name_heights).each do |wp, name_height|
           arrival, departure, clock_change = @waypoint_times[wp.id]&.values_at(:arrival, :departure, :clock_change)
           weather = weather_for(wp, arrival || departure)
 
@@ -60,19 +54,7 @@ module Renderer
             weather
           ].compact.join(" \u00B7 ")
 
-          # Measure the name's actual wrapped height first -- a fixed
-          # one-line height here was truncating any name that wrapped to
-          # two lines (Prawn's default text_box overflow is :truncate, not
-          # grow-to-fit). Explicitly switching to the bold font here
-          # (rather than passing style: :bold as an option to height_of)
-          # guarantees identical metrics to the actual bold text_box draw
-          # below.
-          name_height = pdf.font_size(8) do
-            pdf.font('DejaVuSans', style: :bold) { pdf.height_of(wp.name, width: text_width) }
-          end
-          wrapped = name_height > single_line_height * 1.4
-          gap = wrapped ? name_detail_gap : 0
-          block_height = name_height + gap + detail_line_height
+          block_height = name_height + detail_line_height
 
           icon_kind = icon_for(wp.waypoint_type)
           icon_color = color_for(wp.waypoint_type)
@@ -85,7 +67,7 @@ module Renderer
           end
           pdf.fill_color('777777')
           pdf.font_size(7) do
-            pdf.text_box(detail, at: [text_x, y - name_height - gap], width: text_width,
+            pdf.text_box(detail, at: [text_x, y - name_height], width: text_width,
                                  height: detail_line_height)
           end
           pdf.fill_color('000000')
@@ -96,7 +78,36 @@ module Renderer
         y
       end
 
+      # The waypoints worth a row. Parking spots and other pass-throughs with no
+      # time spent would push a busy day past the column, so only the day's
+      # start and end and the places we stop at are listed. A change of clock is
+      # kept too, or the times after it would seem wrong.
+      #
+      # @return [Array<Waypoint>]
+      def stops
+        waypoints = @route.waypoints.to_a.reject(&:routing?)
+        ends = [waypoints.first, waypoints.last]
+
+        waypoints.select do |wp|
+          ends.include?(wp) || wp.delay.to_i.positive? || @waypoint_times.dig(wp.id, :clock_change)
+        end
+      end
+
       private
+
+      # The height of a name in the bold face it is drawn in, one line or more.
+      # Measured inside the block: Prawn's #font does not return its value.
+      def name_height(pdf, name, width)
+        height = nil
+        pdf.font('DejaVuSans', style: :bold, size: 8) { height = pdf.height_of(name, width: width) }
+        height
+      end
+
+      # Rows sit 6pt apart, closing up on a long day so the list stays on the
+      # page, but never so far that the rows run together.
+      def row_gap_for(rows_height, count, available)
+        ((available - rows_height) / count).clamp(2, 6)
+      end
 
       # From cached estimates only (the route page fetches them), so drawing a
       # PDF never waits on the weather API. Absent when nothing is cached.
