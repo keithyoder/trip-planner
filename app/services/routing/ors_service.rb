@@ -42,11 +42,7 @@ module Routing
 
       response = client.post(
         "/openrouteservice/v2/directions/#{profile}/geojson",
-        {
-          elevation: true,
-          extra_info: %w[tollways surface waycategory waytype],
-          coordinates: coordinates
-        }
+        request_body(profile, coordinates)
       )
 
       feature = response[:features].first
@@ -78,6 +74,20 @@ module Routing
     end
 
     private
+
+    def request_body(profile, coordinates)
+      body = {
+        elevation: true,
+        extra_info: %w[tollways surface waycategory waytype],
+        coordinates: coordinates
+      }
+      # Without this, ORS can answer a driving request with a turn that OSM
+      # restrictions forbid: at the BR-158 / GO-221 interchange by Caiapônia it
+      # turned left across the median instead of taking the ramps. It also asks
+      # ORS not to double back at intermediate waypoints. Walking needs neither.
+      body[:continue_straight] = true if profile.start_with?('driving-')
+      body
+    end
 
     # Groups consecutive non-transit waypoint pairs into legs by profile.
     #
