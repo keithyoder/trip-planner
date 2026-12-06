@@ -237,7 +237,7 @@ module WaypointsHelper
 
   # Bootstrap table class for a route segment based on the arriving waypoint
   def waypoint_segment_class(next_waypoint)
-    return 'table-info'    if next_waypoint&.ferry_disembarkment?
+    return 'table-info'    if next_waypoint&.ferry_disembarkment? || next_waypoint&.profile == 'boat'
     return 'table-warning' if next_waypoint&.profile&.start_with?('foot-')
 
     ''
@@ -251,7 +251,7 @@ module WaypointsHelper
     label   = I18n.t("waypoints.profiles.#{profile}", default: profile)
 
     css_class = case profile
-                when 'transit'           then 'bg-info text-dark'
+                when 'transit', 'boat'   then 'bg-info text-dark'
                 when /\Afoot-/           then 'bg-success'
                 when /\Acycling-/        then 'bg-warning text-dark'
                 when 'driving-hgv'       then 'bg-secondary'

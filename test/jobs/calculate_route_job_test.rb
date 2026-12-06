@@ -32,6 +32,20 @@ class CalculateRouteJobTest < ActiveJob::TestCase
     assert_empty client.paths.grep(/elevation/)
   end
 
+  test 'draws boat legs itself and counts them as time on the water' do
+    @trip.waypoints.where(sequence: 300).update_all(profile: 'boat')
+    client = directions
+
+    with_ors(client) { CalculateRouteJob.perform_now(@route.id) }
+
+    route = Route.find(@route.id)
+    assert_equal(1, client.paths.size)
+    assert_equal([5, 4, 3, 0], route.geom.points.map { |point| point.z.round })
+    assert_equal(2, route.segments.size)
+    boat = route.segments.last['distance']
+    assert_in_delta(boat, route.leg_distance_for(&:water_crossing?), 0.1)
+  end
+
   private
 
   def directions

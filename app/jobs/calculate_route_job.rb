@@ -35,29 +35,29 @@ class CalculateRouteJob < ApplicationJob
   private
 
   # Fetches all legs for the route, dispatching to the appropriate service
-  # based on profile. ORS handles driving and walking legs; GoogleMapsService
-  # handles transit legs. Results are returned in waypoint sequence order
+  # based on profile. ORS handles driving and walking legs, GoogleMapsService
+  # transit legs and BoatService boat legs. Results are returned in waypoint sequence order
   # ready for MergeService to combine.
   #
   # @param route [Route]
   # @return [Array<Routing::LegResult>]
   def fetch_legs(route)
     waypoints = route.waypoints.to_a
-    has_transit = waypoints.any?(&:transit?)
-
-    if has_transit
+    # Transit and boat legs don't come from ORS.
+    if waypoints.any? { |waypoint| waypoint.transit? || waypoint.boat? }
       fetch_mixed_legs(route, waypoints)
     else
       Routing::OrsService.new(route).fetch_legs
     end
   end
 
-  # Fetches legs for routes with mixed profiles (transit + walking/driving).
+  # Fetches legs for routes with mixed profiles (transit, boat, walking, driving).
   # Processes waypoint pairs in sequence, grouping contiguous non-transit
   # pairs for ORS and transit pairs for GoogleMapsService.
   #
   # Each contiguous non-transit run is sent to ORS as a single multi-waypoint
-  # leg. Each transit pair is sent to GoogleMapsService individually.
+  # leg. Each transit pair is sent to GoogleMapsService individually, and each
+  # contiguous boat run is drawn by BoatService.
   # Results are interleaved in the correct sequence order.
   #
   # @param route     [Route]
@@ -78,6 +78,8 @@ class CalculateRouteJob < ApplicationJob
             Rails.logger.debug "[CalculateRouteJob] Fetching transit leg: #{a.name} → #{b.name}"
             legs << Routing::GoogleMapsService.new(route, a, b).fetch_leg
           end
+        elsif run.first[1].boat?
+          legs << Routing::BoatService.new([run.first.first, *run.map(&:last)]).fetch_leg
         else
           # Contiguous non-transit run becomes one ORS leg request
           profile       = run.first[1].profile

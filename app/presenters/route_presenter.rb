@@ -54,7 +54,8 @@ class RoutePresenter
   #
   # @return [String]
   def intermediate_waypoints_param
-    intermediates = waypoints[1..-2] || []
+    # Google cannot drive to a point out on the water.
+    intermediates = (waypoints[1..-2] || []).reject(&:boat?)
     intermediates.map { |w| formatted_coord(w) }.join('|')
   end
 

@@ -134,7 +134,7 @@ class DirectionsPresenter
   end
 
   def segment_class_for(next_waypoint)
-    return 'table-info'    if next_waypoint&.ferry_disembarkment?
+    return 'table-info'    if next_waypoint&.water_crossing?
     return 'table-warning' if next_waypoint&.profile&.start_with?('foot-')
     return 'table-primary' if next_waypoint&.transit?
 

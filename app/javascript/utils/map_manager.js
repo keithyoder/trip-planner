@@ -8,7 +8,7 @@ const SURFACE_CATEGORY_COLORS = {
   paved:       '#3388ff',  // blue       — asphalt, concrete, metal
   cobblestone: '#9c6b00',  // dark gold  — cobblestone, paving_stones, sett
   unpaved:     '#e07800',  // amber      — gravel, dirt, sand, grass …
-  water:       '#00aacc',  // teal       — ferry crossings
+  water:       '#00aacc',  // teal       — ferry and boat legs
   hiking:      '#7b2d8b',  // purple     — foot-hiking legs
   rail:        '#e53935',  // red        — train, metro, tram
   bus:         '#f57c00',  // orange     — bus, trolleybus

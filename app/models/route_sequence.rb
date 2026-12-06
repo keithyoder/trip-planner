@@ -104,7 +104,7 @@ class RouteSequence < ActiveRecord::Base
   def ferry_duration_seconds
     @ferry_duration_seconds ||= route.leg_duration_for(
       preloaded_waypoints: @preloaded_waypoints,
-      &:ferry_disembarkment?
+      &:water_crossing?
     )
   end
 

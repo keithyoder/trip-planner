@@ -336,6 +336,7 @@ es:
       cycling-regular: "Bicicleta"
       cycling-mountain: "Bicicleta de montaña"
       transit: "Transit"
+      boat: "Barco"
     form:
       name_label: "Nombre"
       name_placeholder: "Ingresa el nombre del punto"
