@@ -339,6 +339,7 @@ en:
       cycling-regular: "Cycling"
       cycling-mountain: "Mountain Bike"
       transit: "Transit"
+      boat: "Boat"
     form:
       name_label: "Name"
       name_placeholder: "Enter waypoint name"

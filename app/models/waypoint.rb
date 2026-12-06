@@ -51,12 +51,24 @@ class Waypoint < ApplicationRecord
     cycling-regular
     cycling-mountain
     transit
+    boat
   ].freeze
 
   # Returns true when the waypoint is arriving via transit (bus, train, etc.).
   # Transit legs have no ORS route — geometry and directions are omitted.
   def transit?
     profile == 'transit'
+  end
+
+  # Returns true when the waypoint is arrived at on our own boat trip: no road,
+  # and the line is drawn through the waypoints.
+  def boat?
+    profile == 'boat'
+  end
+
+  # A leg spent on the water, whether the car is aboard a ferry or we are on a boat.
+  def water_crossing?
+    ferry_disembarkment? || boat?
   end
 
   geocoded_by :address do |record, results|

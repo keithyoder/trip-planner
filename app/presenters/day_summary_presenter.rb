@@ -20,7 +20,7 @@ class DaySummaryPresenter
 
   # Which legs, by the waypoint they arrive at, are not driving.
   OTHER_LEGS = {
-    ferry: :ferry_disembarkment?.to_proc,
+    ferry: :water_crossing?.to_proc,
     hiking: ->(waypoint) { waypoint.profile.start_with?('foot-') },
     transit: :transit?.to_proc
   }.freeze
