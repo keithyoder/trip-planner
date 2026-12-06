@@ -38,6 +38,7 @@ module NetworkCoverage
     # named provider layer to request. Countries not listed here are
     # silently skipped -- no known coverage source for them yet.
     COUNTRY_LAYERS = {
+      'Argentina' => { fetcher: NetworkCoverage::ClaroFetcher, layer: 'cobertura_externa_4G_AR' },
       'Uruguay' => { fetcher: NetworkCoverage::ClaroFetcher, layer: 'cobertura_externa_4G_UY' },
       'Chile' => { fetcher: NetworkCoverage::ChileFetcher, layer: 'cobertura_movil_4G_CL' },
       'Brasil' => { fetcher: NetworkCoverage::BrazilFetcher, layer: 'cobertura_movel_4G_BR' },
