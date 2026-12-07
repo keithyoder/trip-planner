@@ -34,10 +34,26 @@ require 'bunny'
 #   consumer.start
 #
 class TelemetryRabbitMQConsumer # rubocop:disable Metrics/ClassLength
+  class MessageFormatError < StandardError; end
+
   RETRY_DELAY = 5
   HEARTBEAT = 60
   PREFETCH_COUNT = 1
   QUEUE_NAME = 'telemetry_sync'
+
+  # Failures that say nothing about the message itself, so it is always requeued.
+  # RecordNotUnique is the upsert race: on redelivery the row exists and is updated.
+  TRANSIENT_ERRORS = [
+    ActiveRecord::ConnectionNotEstablished,
+    ActiveRecord::ConnectionFailed,
+    ActiveRecord::ConnectionTimeoutError,
+    ActiveRecord::Deadlocked,
+    ActiveRecord::LockWaitTimeout,
+    ActiveRecord::QueryCanceled,
+    ActiveRecord::RecordNotUnique,
+    PG::ConnectionBad,
+    PG::UnableToSend
+  ].freeze
 
   attr_reader :connection, :channel, :queue
 
@@ -125,14 +141,52 @@ class TelemetryRabbitMQConsumer # rubocop:disable Metrics/ClassLength
     end
   end
 
-  def process_message_with_ack(delivery_info, body)
-    message = JSON.parse(body)
-    @message_handler.call(message)
+  def process_message_with_ack(delivery_info, payload)
+    # Parse JSON payload
+    message_data = JSON.parse(payload)
+
+    # Validate required fields before processing
+    validate_message_format!(message_data)
+
+    @message_handler.call(message_data)
+
+    # Acknowledge the message after successful processing
     @channel.ack(delivery_info.delivery_tag)
-    Rails.logger.info '[✓] Message processed'
-  rescue StandardError => e
-    log_error('Message processing error', e)
+  rescue JSON::ParserError => e
+    Rails.logger.error "❌ Invalid JSON in message, ignoring: #{e.message}"
+    Rails.logger.debug "Payload: #{payload[0..500]}" # Log first 500 chars
+    @channel.ack(delivery_info.delivery_tag)
+  rescue MessageFormatError => e
+    Rails.logger.error "❌ Invalid message format, ignoring: #{e.message}"
+    Rails.logger.debug "Message data: #{message_data.inspect}" if defined?(message_data)
+    @channel.ack(delivery_info.delivery_tag)
+  rescue ActiveRecord::RecordInvalid => e
+    Rails.logger.error "❌ Validation failed, ignoring message: #{e.message}"
+    Rails.logger.debug "Message data: #{message_data.inspect}" if defined?(message_data)
+    @channel.ack(delivery_info.delivery_tag)
+  rescue *TRANSIENT_ERRORS => e
+    # The message is fine, the infrastructure isn't (DB down, deadlock...). Dropping
+    # it would lose telemetry, so put it back and wait so an outage doesn't spin hot.
+    Rails.logger.error "❌ Transient error, requeueing in #{RETRY_DELAY}s: #{e.class} - #{e.message}"
+    sleep RETRY_DELAY
     @channel.nack(delivery_info.delivery_tag, false, true)
+  rescue StandardError => e
+    reject_unexpected(delivery_info, e)
+  end
+
+  # Unknown failure: it may be a one-off, so requeue once. If it comes back
+  # redelivered it is almost certainly a poison message, and requeueing forever
+  # would block the queue (prefetch is 1), so log it loudly and drop it.
+  def reject_unexpected(delivery_info, error)
+    Rails.logger.error "❌ Unexpected error processing message: #{error.class} - #{error.message}"
+    Rails.logger.error error.backtrace.first(5).join("\n")
+
+    if delivery_info.redelivered
+      Rails.logger.error '❌ Already redelivered once, dropping message'
+      @channel.ack(delivery_info.delivery_tag)
+    else
+      @channel.nack(delivery_info.delivery_tag, false, true)
+    end
   end
 
   def handle_shutdown(reason)
@@ -176,5 +230,12 @@ class TelemetryRabbitMQConsumer # rubocop:disable Metrics/ClassLength
     @connection&.close if @connection&.open?
   rescue StandardError => e
     Rails.logger.error "Error closing connection: #{e.message}"
+  end
+
+  def validate_message_format!(message_data)
+    raise MessageFormatError, 'Message is not a hash' unless message_data.is_a?(Hash)
+
+    raise MessageFormatError, "Missing 'collection' field" if message_data['collection'].blank?
+    raise MessageFormatError, "'document' is not a hash" unless message_data['document'].is_a?(Hash)
   end
 end

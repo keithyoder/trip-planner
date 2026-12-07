@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_122259) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "ltree"
   enable_extension "pg_catalog.plpgsql"
@@ -172,6 +172,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_122259) do
     t.index ["trip_id"], name: "index_routes_on_trip_id"
     t.index ["waypoint_end_id"], name: "index_routes_on_waypoint_end_id"
     t.index ["waypoint_start_id"], name: "index_routes_on_waypoint_start_id"
+  end
+
+  create_table "step_samples", force: :cascade do |t|
+    t.string "external_id", null: false
+    t.string "device"
+    t.datetime "started_at", null: false
+    t.datetime "ended_at", null: false
+    t.integer "steps", null: false
+    t.float "distance"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["device", "started_at"], name: "index_step_samples_on_device_and_started_at"
+    t.index ["external_id"], name: "index_step_samples_on_external_id", unique: true
+    t.index ["started_at"], name: "index_step_samples_on_started_at"
   end
 
   create_table "stops", force: :cascade do |t|
