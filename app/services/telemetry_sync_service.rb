@@ -49,6 +49,11 @@ require_relative 'telemetry_rabbitmq_consumer'
 #     }
 #   }
 #
+# The iOS app also publishes step-count deltas to the same queue, with
+# "collection": "steps" and a document of _id, device, start, end, timestamp
+# (= end), steps and an optional distance. They are upserted by _id into
+# StepSample, so a retried upload never duplicates.
+#
 # == Dashboard Updates
 #
 # The service broadcasts real-time updates, once per supported locale, to
@@ -97,6 +102,8 @@ class TelemetrySyncService # rubocop:disable Metrics/ClassLength
     case message['collection']
     when 'logs'
       process_log(message['document'])
+    when 'steps'
+      process_steps(message['document'])
     else
       Rails.logger.warn "Unknown collection: #{message['collection']}"
     end
@@ -105,6 +112,11 @@ class TelemetrySyncService # rubocop:disable Metrics/ClassLength
   def process_log(document)
     log = upsert_telemetry_log(document)
     broadcast_dashboard_update(log)
+  end
+
+  def process_steps(document)
+    sample = StepSample.record!(document)
+    Rails.logger.info "[✓] Saved steps: #{sample.external_id}"
   end
 
   def upsert_telemetry_log(document)
