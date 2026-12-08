@@ -178,3 +178,26 @@
     padding-bottom: calc(60px + env(safe-area-inset-bottom));
   }
 }
+
+// The readout when hovering a trip on the trip log map. Leaflet's own tooltip is a
+// small white label; this one holds a table of readings, so it needs room.
+.trip-point-tooltip {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  white-space: nowrap;
+
+  table {
+    margin-top: 4px;
+  }
+
+  td:first-child {
+    padding-right: 12px;
+    color: #6c757d;
+  }
+
+  td:last-child {
+    font-weight: 600;
+    text-align: right;
+  }
+}

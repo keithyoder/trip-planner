@@ -203,6 +203,7 @@ export class MapManager {
         } else {
             const polyline = L.polyline(coordinates, { ...defaultOptions, ...options }).addTo(this.map);
             this.polylines.push(polyline);
+            return polyline;
         }
     }
 

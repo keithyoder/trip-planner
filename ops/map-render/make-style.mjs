@@ -24,12 +24,25 @@ if (!['base', 'labels', 'web'].includes(part)) throw new Error('Say which part o
 // "web" starts the same; change it here without touching the printed maps.
 //   labelScale: multiplies every label's text size
 //   roadScale:  multiplies the width of the roads (not tracks or ferries) and their dark edges
+//   colors:     replaces entries of the colour table below
+// Web: the trip log draws coloured tracks (blue, orange, purple, red) over the roads, so
+// the roads are thinner and washed out; saturated orange and red ones hid the tracks.
+// The built-up-area tint is paled for the same reason. Parks keep their green.
 const TUNING = {
   print: {},
-  web: {},
+  web: {
+    roadScale: 0.6,
+    colors: {
+      mainRoad: '#e8b3a8',
+      mainRoadEdge: '#b58a80',
+      stateRoad: '#f0d0a0',
+      stateRoadEdge: '#bfa27a',
+      urban: '#f0e2bb', // built-up areas, close to the paper so they only tint it
+    },
+  },
 };
 const target = part === 'web' ? 'web' : 'print';
-const tuning = { labelScale: 1, roadScale: 1, ...TUNING[target] };
+const tuning = { labelScale: 1, roadScale: 1, colors: {}, ...TUNING[target] };
 
 const color = {
   paper: '#f3ead3',
@@ -46,6 +59,7 @@ const color = {
   stateRoadEdge: '#7d4a12',
   localRoad: '#9b9486',
   minorRoad: '#b5ad9c',
+  footpath: '#8a6f4e',
   ferry: '#33657f',
   countryBorder: '#5a2a5e',
   stateBorder: '#7c4d7e',
@@ -54,6 +68,8 @@ const color = {
   text: '#2b2418',
   mutedText: '#7a6c58',
 };
+
+Object.assign(color, tuning.colors);
 
 const regular = ['Noto Sans Regular'];
 const medium = ['Noto Sans Medium'];
@@ -270,6 +286,16 @@ const style = {
     line('minor-road', 'protomaps', 'roads',
       all(['==', get('kind'), 'minor_road'], ['!=', get('kind_detail'), 'service']),
       { 'line-color': color.minorRoad, 'line-width': byZoom([12, 0.6], [14, 2], [17, 7]) }, { minzoom: 12 }),
+
+    // Footways, steps, cycleways and paths through parks: the trip log is walked as much
+    // as driven, and a walking track needs the path it follows. Left off the printed
+    // maps, where they would only clutter a day-sized page.
+    ...(target === 'web'
+      ? [dashed('footpath', 'protomaps', 'roads',
+        all(['==', get('kind'), 'path'], ['!=', get('kind_detail'), 'track']),
+        { 'line-color': color.footpath, 'line-width': byZoom([14, 0.5], [17, 1.6]), 'line-dasharray': [2, 1.5] },
+        { minzoom: 14 })]
+      : []),
 
     // All edges before all fills, so crossings join cleanly.
     edge('state', color.stateRoadEdge),

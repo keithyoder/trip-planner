@@ -28,6 +28,17 @@ class TelemetryLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   scope :from_pi, -> { where(PI_DEVICE_SQL) }
   scope :from_phone, -> { where.not(PI_DEVICE_SQL) }
   scope :recent, -> { order(timestamp: :desc) }
+
+  # The GPS log closest to a spot, among those in a time window: which log a place on a
+  # saved trip came from. A TripLog keeps only its line, not the logs behind it. Flat
+  # distance (longitude scaled by latitude), which is plenty over a few hundred metres.
+  def self.nearest_to(lat, lon, within:)
+    distance = sanitize_sql_for_order([Arel.sql(
+      "power((data->>'gps_latitude')::float - ?, 2) + " \
+      "power(((data->>'gps_longitude')::float - ?) * cos(radians(?)), 2)"
+    ), lat, lon, lat])
+    between(within.begin, within.end).with_gps.order(distance).first
+  end
   scope :with_gps, -> { where("data->>'gps_latitude' IS NOT NULL AND data->>'gps_longitude' IS NOT NULL") }
   scope :today, -> { where('timestamp >= ?', Time.zone.now.beginning_of_day) }
   scope :between, ->(start_time, end_time) { where(timestamp: start_time..end_time) }
