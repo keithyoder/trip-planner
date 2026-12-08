@@ -18,6 +18,18 @@ export default class extends Controller {
       tripLogs.forEach((tripLog, i) => {
         this.mapManager.addPolyline(tripLog.coordinates, { color: colors[i % colors.length], weight: 4, opacity: 0.8 })
       })
+
+      // A trip ends where the car stopped moving and the next begins where it moved
+      // again, so there is a short gap at every stop. Bridge it with a dashed line to
+      // show the route is continuous and that the link is not recorded track.
+      for (let i = 1; i < tripLogs.length; i++) {
+        const previous = tripLogs[i - 1].coordinates
+        const next = tripLogs[i].coordinates
+        if (previous.length === 0 || next.length === 0) continue
+
+        this.mapManager.addPolyline([previous[previous.length - 1], next[0]],
+          { color: '#6c757d', weight: 3, opacity: 0.9, dashArray: '4 6' })
+      }
     }
 
     stops.forEach(stop => {

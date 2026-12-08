@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
-class TripDetector
+# Turns the telemetry log stream into trips: runs of movement separated by stops
+# longer than a few minutes. Keeps state between calls so the live service only
+# reads new logs. Trips are saved as TripLog rows, which Stops::Detector then reads.
+class TripDetector # rubocop:disable Metrics/ClassLength
   MODE_THRESHOLDS = {
     'automotive' => { min_trip_distance: 200, min_trip_duration: 60 },
     'driving' => { min_trip_distance: 200, min_trip_duration: 60 },
@@ -22,7 +25,7 @@ class TripDetector
   end
 
   # Calculate distance between two GPS coordinates in meters using Haversine formula
-  def haversine_distance(lat1, lon1, lat2, lon2)
+  def haversine_distance(lat1, lon1, lat2, lon2) # rubocop:disable Metrics/AbcSize
     return 0 if lat1.nil? || lon1.nil? || lat2.nil? || lon2.nil?
 
     phi1 = to_radians(lat1)
@@ -59,6 +62,10 @@ class TripDetector
   def all_trips
     @cached_trips.dup
   end
+
+  # The state machine below is deliberately one pass over the logs: splitting it up
+  # would scatter the trip state it threads through each iteration.
+  # rubocop:disable Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity,Metrics/BlockLength
 
   # Detect trips from telemetry data
   def detect_trips(start_date: nil, end_date: nil, min_speed: 1.0, # rubocop:disable Metrics/AbcSize,Metrics/ParameterLists
@@ -218,6 +225,8 @@ class TripDetector
     end
   end
 
+  # rubocop:enable Metrics/CyclomaticComplexity,Metrics/MethodLength,Metrics/PerceivedComplexity,Metrics/BlockLength
+
   def current_trip_points
     return [] unless current_trip
 
@@ -229,7 +238,7 @@ class TripDetector
   end
 
   # Generate summary statistics for trips
-  def trip_summary(trips = nil)
+  def trip_summary(trips = nil) # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
     trips ||= @cached_trips
 
     if trips.empty?
@@ -263,29 +272,7 @@ class TripDetector
   end
 
   def save_trip(trip_hash)
-    coordinates = trip_hash[:points].map do |log|
-      lon = log.data['gps_longitude']&.to_f
-      lat = log.data['gps_latitude']&.to_f
-      [lon, lat] if lon && lat
-    end.compact
-
-    linestring_wkt = TripLog.build_linestring(coordinates)
-
-    TripLog.upsert(
-      {
-        start_time: trip_hash[:start_time],
-        end_time: trip_hash[:end_time],
-        max_speed: trip_hash[:max_speed_ms],
-        avg_speed: trip_hash[:avg_speed_ms],
-        geom: linestring_wkt,
-        data: {
-          trip_id: trip_hash[:trip_id]
-        },
-        created_at: Time.current,
-        updated_at: Time.current
-      },
-      unique_by: :start_time # Use start_time as the unique key
-    )
+    TripLog.upsert(trip_log_attributes(trip_hash), unique_by: :start_time) # start_time is the unique key
 
     # Return the trip log
     TripLog.find_by(start_time: trip_hash[:start_time])
@@ -330,6 +317,26 @@ class TripDetector
     !index.nil? && sorted_times[index] <= time + window
   end
 
+  def trip_log_attributes(trip_hash)
+    now = Time.current
+    {
+      start_time: trip_hash[:start_time], end_time: trip_hash[:end_time],
+      max_speed: trip_hash[:max_speed_ms], avg_speed: trip_hash[:avg_speed_ms],
+      geom: linestring_for(trip_hash[:points]), trip_id: Trip.current&.id,
+      data: { trip_id: trip_hash[:trip_id] }, created_at: now, updated_at: now
+    }
+  end
+
+  def linestring_for(points)
+    coordinates = points.filter_map do |log|
+      lon = log.data['gps_longitude']&.to_f
+      lat = log.data['gps_latitude']&.to_f
+      [lon, lat] if lon && lat
+    end
+
+    TripLog.build_linestring(coordinates)
+  end
+
   def to_radians(degrees)
     degrees * Math::PI / 180.0
   end
@@ -349,6 +356,7 @@ class TripDetector
     'automotive'
   end
 
+  # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
   def finalize_trip(current_trip, trip_id, thresholds = thresholds_for(current_trip))
     trip_duration = current_trip[:end_time] - current_trip[:start_time]
     return nil if current_trip[:total_distance] < thresholds[:min_trip_distance] ||
@@ -375,15 +383,12 @@ class TripDetector
     }
   end
 
-  def filter_trips_by_date(trips, start_date, end_date)
-    return trips if start_date.nil? && end_date.nil?
+  # rubocop:enable Metrics/AbcSize,Metrics/MethodLength
 
+  def filter_trips_by_date(trips, start_date, end_date)
     trips.select do |trip|
       trip_start = trip[:start_time]
-      next false if start_date && trip_start < start_date
-      next false if end_date && trip_start > end_date
-
-      true
+      (start_date.nil? || trip_start >= start_date) && (end_date.nil? || trip_start <= end_date)
     end
   end
 end
