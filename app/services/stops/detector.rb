@@ -23,26 +23,19 @@ module Stops
     # into what used to be one long gap shortens it. Preserves
     # name/stop_type/notes. Never deletes.
     def redetect_for_date(date)
-      trip_logs = scoped_trip_logs(date)
+      result = { updated: [], created: [] }
 
-      updated = []
-      created = []
-
-      trip_logs.each_cons(2) do |prev_log, next_log|
+      scoped_trip_logs(date).each_cons(2) do |prev_log, next_log|
         existing = Stop.find_by(trip_id: trip&.id, start_time: prev_log.end_time)
 
         if existing
-          if existing.end_time != next_log.start_time
-            existing.update!(end_time: next_log.start_time)
-            updated << existing
-          end
-        else
-          stop = build_stop(prev_log, next_log)
-          created << stop if stop
+          result[:updated] << existing if refresh_end_time(existing, next_log)
+        elsif (stop = build_stop(prev_log, next_log))
+          result[:created] << stop
         end
       end
 
-      { updated: updated, created: created }
+      result
     end
 
     private
@@ -57,6 +50,14 @@ module Stops
       Time.use_zone(TelemetryLog.timezone_on(date)) { scope.on_date(date).order(:start_time).to_a }
     end
 
+    # @return [Boolean] whether the stop's end moved
+    def refresh_end_time(stop, next_log)
+      return false if stop.end_time == next_log.start_time
+
+      stop.update!(end_time: next_log.start_time)
+      true
+    end
+
     def find_or_create_stop(prev_log, next_log)
       Stop.find_by(trip_id: trip&.id, start_time: prev_log.end_time) || build_stop(prev_log, next_log)
     end
@@ -65,15 +66,15 @@ module Stops
       location = prev_log.end_location || next_log.start_location
       return nil unless location
 
-      Stop.create!(
-        trip_id: trip&.id,
-        start_time: prev_log.end_time,
-        end_time: next_log.start_time,
-        geom: RGeo::Geographic.spherical_factory(srid: 4326).point(location[:lon], location[:lat])
-      )
+      Stop.create!(trip_id: trip&.id, start_time: prev_log.end_time, end_time: next_log.start_time,
+                   geom: stop_point(location))
     rescue ActiveRecord::RecordInvalid => e
       Rails.logger.warn("[Stops::Detector] failed to create stop: #{e.message}")
       nil
+    end
+
+    def stop_point(location)
+      RGeo::Geographic.spherical_factory(srid: 4326).point(location[:lon], location[:lat])
     end
   end
 end

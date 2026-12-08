@@ -11,7 +11,7 @@
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #
-class TelemetryLog < ApplicationRecord
+class TelemetryLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   validates :mongo_id, presence: true, uniqueness: true
   validates :timestamp, presence: true
 
@@ -37,6 +37,7 @@ class TelemetryLog < ApplicationRecord
   scope :field_greater_than, ->(field, value) { where("(data->>'#{field}')::float > ?", value) }
   scope :field_less_than, ->(field, value) { where("(data->>'#{field}')::float < ?", value) }
 
+  # rubocop:disable Metrics/BlockLength -- one long SQL query, clearer whole than split up
   scope :with_elevation_segments, lambda { |min_change_meters: 10, min_duration_seconds: 30|
     from(<<-SQL.squish)
       (
@@ -160,8 +161,10 @@ class TelemetryLog < ApplicationRecord
       ) AS telemetry_logs
     SQL
   }
+  # rubocop:enable Metrics/BlockLength
 
   # Helper scope to get just the segment summaries
+  # rubocop:disable Metrics/BlockLength -- one long SQL query, clearer whole than split up
   scope :elevation_segment_summaries, lambda { |min_change_meters: 10, min_duration_seconds: 30|
     from(<<-SQL.squish)
     (
@@ -273,6 +276,7 @@ class TelemetryLog < ApplicationRecord
     ) AS telemetry_logs
     SQL
   }
+  # rubocop:enable Metrics/BlockLength
 
   # Convenience methods for common fields
   def temperature
@@ -346,15 +350,18 @@ class TelemetryLog < ApplicationRecord
   end
 
   def self.current_timezone
-    Rails.cache.fetch('telemetry_log/current_timezone', expires_in: 1.minute) do
-      location = current_location
-      next Rails.application.config.time_zone if location.nil?
-
-      Boundary.containing_point(
-        location[:latitude], location[:longitude]
-      ).where.not(timezone: nil).order(level: :desc).pluck(:timezone).first || Rails.application.config.time_zone
-    end
+    Rails.cache.fetch('telemetry_log/current_timezone', expires_in: 1.minute) { timezone_for(current_location) }
   end
+
+  # The zone of a {latitude:, longitude:} location, or the app zone when there is no
+  # location or no boundary with a timezone contains it.
+  def self.timezone_for(location)
+    default = Rails.application.config.time_zone
+    return default unless location
+
+    Boundary.timezone_at(location[:longitude], location[:latitude]) || default
+  end
+  private_class_method :timezone_for
 
   # The zone we were in at `time`, from the GPS log nearest to it on either side.
   # Days are bucketed by this, not by UTC: an evening in Recife (UTC-3) belongs to
@@ -365,11 +372,7 @@ class TelemetryLog < ApplicationRecord
     return current_timezone if time > 1.hour.ago
 
     Rails.cache.fetch("telemetry_log/timezone_at/#{time.to_i / 3600}", expires_in: 1.day) do
-      log = nearest_gps_log(time)
-      location = log&.coordinates
-      next Rails.application.config.time_zone unless location
-
-      Boundary.timezone_at(location[:longitude], location[:latitude]) || Rails.application.config.time_zone
+      timezone_for(nearest_gps_log(time)&.coordinates)
     end
   end
 

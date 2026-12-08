@@ -33,6 +33,19 @@ class StopsDetectorTest < ActiveSupport::TestCase
     end
   end
 
+  test 'redetect moves the end of an existing stop instead of duplicating it' do
+    Stop.create!(start_time: EVENING + 1.hour, end_time: EVENING + 70.minutes,
+                 geom: LandingTripHelpers::FACTORY.point(-46.6, -23.5))
+
+    with_class_method(TelemetryLog, :timezone_on, ->(_date) { 'America/Recife' }) do
+      result = Stops::Detector.new.redetect_for_date(Date.new(2026, 12, 7))
+
+      assert_empty result[:created]
+      assert_equal [EVENING + 90.minutes], result[:updated].map(&:end_time)
+      assert_equal 1, Stop.count
+    end
+  end
+
   test 'redetect uses the same local day' do
     with_class_method(TelemetryLog, :timezone_on, ->(_date) { 'America/Recife' }) do
       result = Stops::Detector.new.redetect_for_date(Date.new(2026, 12, 7))

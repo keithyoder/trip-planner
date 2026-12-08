@@ -10,11 +10,7 @@ class TripLogsController < ApplicationController
 
   def index
     @date = params[:date].present? ? Date.parse(params[:date]) : Time.zone.today
-    @trip_logs = TripLog.on_date(@date).order(:start_time).to_a
-    @stops = Stop.on_date(@date).recent.to_a
-    @summary = TripLog.summary_for(@trip_logs)
-    @fuel_used = TelemetryLog.total_fuel_used(@trip_logs)
-    @presenter = TripLogs::DaySummaryPresenter.new(@summary, @fuel_used)
+    load_day
 
     respond_to do |format|
       format.html
@@ -43,6 +39,14 @@ class TripLogsController < ApplicationController
   end
 
   private
+
+  def load_day
+    @trip_logs = TripLog.on_date(@date).order(:start_time).to_a
+    @stops = Stop.on_date(@date).recent.to_a
+    @summary = TripLog.summary_for(@trip_logs)
+    @fuel_used = TelemetryLog.total_fuel_used(@trip_logs)
+    @presenter = TripLogs::DaySummaryPresenter.new(@summary, @fuel_used)
+  end
 
   def use_day_timezone(&)
     zone = params[:date].present? ? TelemetryLog.timezone_on(Date.parse(params[:date])) : TelemetryLog.current_timezone
