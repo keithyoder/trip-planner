@@ -43,10 +43,22 @@ class TripSummaryPresenterTest < ActiveSupport::TestCase
     assert_equal '2h 5m', value(summary, 'Duration')
   end
 
-  test 'speeds are in the locale unit' do
-    assert_equal '1.1 mph', value(summary, 'Average speed')
+  test 'average speed is the distance shown divided by the duration shown' do
+    @trip_log.update!(end_time: START + 1.hour, avg_speed: 99) # the stored figure is ignored
+    metres = @trip_log.distance.to_units(:meters).value
+
+    assert_equal "#{(metres / 3600 * 2.23694).round(1)} mph", value(summary, 'Average speed')
+  end
+
+  test 'a trip with no duration has no average speed' do
+    @trip_log.update_columns(end_time: @trip_log.start_time)
+
+    assert_nil value(summary, 'Average speed')
+  end
+
+  test 'max speed is in the locale unit' do
     assert_equal '2.7 mph', value(summary, 'Max speed')
-    assert_equal '1.8 km/h', value(summary(locale: :pt), 'Velocidade média')
+    assert_equal '4.3 km/h', value(summary(locale: :pt), 'Velocidade máxima')
   end
 
   test 'the title is the activity the phone reported most during the trip' do
