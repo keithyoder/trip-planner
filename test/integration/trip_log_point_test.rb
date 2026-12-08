@@ -49,10 +49,23 @@ class TripLogPointTest < ActionDispatch::IntegrationTest
     assert_equal '5.6 mph', row(point_at(-23.1), 'Speed')
   end
 
-  test 'a log from the Pi, with no phone activity, is the car' do
+  test 'a log from the Pi, with no phone activity, is driving' do
     telemetry('pi', 10, -23.1, 'device' => 'pi')
 
-    assert_equal 'Car (Pi)', row(point_at(-23.1), 'Mode')
+    assert_equal 'Driving', row(point_at(-23.1), 'Mode')
+  end
+
+  test 'a phone that says automotive is a taxi when the car is not moving' do
+    telemetry('phone', 10, -23.1, 'device' => 'keith', 'ios_activity' => 'automotive')
+
+    assert_equal 'Taxi', row(point_at(-23.1), 'Mode')
+  end
+
+  test 'a phone that says automotive is our car when the Pi is moving at the same time' do
+    telemetry('phone', 10, -23.1, 'device' => 'keith', 'ios_activity' => 'automotive')
+    telemetry('pi', 10.5, -23.1001, 'device' => 'pi', 'gps_speed' => 12.0)
+
+    assert_equal 'Driving', row(point_at(-23.1), 'Mode')
   end
 
   test 'readings with no named row are listed as they came, and nulls are left out' do

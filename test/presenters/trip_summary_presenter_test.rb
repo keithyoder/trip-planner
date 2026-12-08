@@ -63,11 +63,26 @@ class TripSummaryPresenterTest < ActiveSupport::TestCase
     assert_equal 'Cycling', summary[:title]
   end
 
-  test 'a trip only the Pi recorded is the car' do
+  test 'a trip only the Pi recorded is driving' do
     TelemetryLog.create!(mongo_id: 'pi-1', timestamp: START + 1.minute,
                          data: { 'device' => 'pi', 'gps_latitude' => -23.0, 'gps_longitude' => -46.6 })
 
-    assert_equal 'Car (Pi)', summary[:title]
+    assert_equal 'Driving', summary[:title]
+  end
+
+  test 'a phone that says automotive is a taxi when the car was not moving' do
+    activity_logs('automotive', 5)
+
+    assert_equal 'Taxi', summary[:title]
+  end
+
+  test 'a phone that says automotive is our car when the Pi was moving during the trip' do
+    activity_logs('automotive', 5)
+    TelemetryLog.create!(mongo_id: 'pi-moving', timestamp: START + 20.seconds,
+                         data: { 'device' => 'pi', 'gps_speed' => 12.0,
+                                 'gps_latitude' => -23.0, 'gps_longitude' => -46.6 })
+
+    assert_equal 'Driving', summary[:title]
   end
 
   test 'with no telemetry at all it is just a trip' do

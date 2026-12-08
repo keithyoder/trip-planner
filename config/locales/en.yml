@@ -640,10 +640,9 @@ en:
       humidity: "Humidity"
       pressure: "Pressure"
       satellites: "Satellites"
-      vehicle: "Car (Pi)"
       activities:
-        automotive: "Driving"
         driving: "Driving"
+        taxi: "Taxi"
         walking: "Walking"
         running: "Running"
         cycling: "Cycling"

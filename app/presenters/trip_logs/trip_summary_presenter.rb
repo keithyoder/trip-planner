@@ -57,13 +57,24 @@ module TripLogs
     end
 
     # The activity the phone reported most while the trip ran. A trip with no phone
-    # activity at all was recorded by the Pi, which sits in the car.
+    # activity at all was recorded by the Pi, which sits in the car. The phone says
+    # "automotive" in a taxi and in our own car alike, so a phone-reported vehicle trip
+    # is only our car when the Pi was moving during it.
     def mode
-      activity = phone_activity
-      return I18n.t("trip_logs.point.activities.#{activity}", locale: locale) if activity
-      return unless logs_during.from_pi.exists?
+      key = mode_key
+      I18n.t("trip_logs.point.activities.#{key}", locale: locale) if key
+    end
 
-      I18n.t('trip_logs.point.vehicle', locale: locale)
+    def mode_key
+      activity = phone_activity
+      return ('driving' if logs_during.from_pi.exists?) unless activity
+      return activity unless Dashboard::Situation::VEHICLE_MODES.include?(activity)
+
+      car_moving? ? 'driving' : 'taxi'
+    end
+
+    def car_moving?
+      logs_during.from_pi.field_greater_than('gps_speed', Dashboard::Situation::CAR_MOVING_MPS).exists?
     end
 
     def phone_activity
