@@ -31,4 +31,14 @@ class MatchingGeometryTest < ActiveSupport::TestCase
   test 'a point on the line is zero away' do
     assert_in_delta 0, Matching::Geometry.distance_to_line([-8.0005, -34.9], [[-8.0, -34.9], [-8.001, -34.9]]), 0.01
   end
+
+  test 'metres along a line add up segment by segment, from zero' do
+    line = [[-8.0, -34.9], [-8.001, -34.9], [-8.003, -34.9]]
+
+    along = Matching::Geometry.metres_along(line)
+
+    assert_equal 0.0, along.first
+    assert_in_delta 111.3, along[1], 0.3
+    assert_in_delta 334.0, along[2], 0.5
+  end
 end

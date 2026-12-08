@@ -53,6 +53,7 @@ namespace :trip_logs do # rubocop:disable Metrics/BlockLength
       if result.status == :matched
         puts "  #{result.points_sent} points in #{result.requests} requests; " \
              "offset #{result.offset_metres.round(1)} m, worst point #{result.max_offset_metres.round(1)} m"
+        puts "  #{result.held_out_points} points at the ends kept as recorded" if result.held_out_points.positive?
       end
       false
     rescue Matching::Error => e

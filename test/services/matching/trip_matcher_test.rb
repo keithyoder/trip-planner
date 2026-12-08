@@ -5,10 +5,15 @@ require 'test_helper'
 class MatchingTripMatcherTest < ActiveSupport::TestCase
   include MatchingTripHelpers
 
+  # These tests use short tracks and judge the whole of them, so nothing is held out.
+  def unheld(client)
+    Matching::TripMatcher.new(hold_out_metres: 0, client: client)
+  end
+
   test 'stores the matched line and when it was made' do
     trip = trip_log(count: 20, step_m: 20)
 
-    result = Matching::TripMatcher.new(client: FakeValhallaClient.new).call(trip)
+    result = Matching::TripMatcher.new(hold_out_metres: 0, client: FakeValhallaClient.new).call(trip)
 
     assert_equal :matched, result.status
     assert_not_nil trip.reload.matched_at
@@ -19,7 +24,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 100, step_m: 5)
     client = FakeValhallaClient.new
 
-    result = Matching::TripMatcher.new(client: client).call(trip)
+    result = Matching::TripMatcher.new(hold_out_metres: 0, client: client).call(trip)
 
     sent = client.calls.sole[:points]
     assert_equal sent.size, result.points_sent
@@ -36,7 +41,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
       phone_activity(activity) if activity
       client = FakeValhallaClient.new
 
-      Matching::TripMatcher.new(client: client).call(trip)
+      Matching::TripMatcher.new(hold_out_metres: 0, client: client).call(trip)
 
       assert_equal costing, client.calls.sole[:costing], "for #{activity.inspect}"
     end
@@ -46,7 +51,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 700, step_m: 20)
     client = FakeValhallaClient.new
 
-    result = Matching::TripMatcher.new(client: client).call(trip)
+    result = Matching::TripMatcher.new(hold_out_metres: 0, client: client).call(trip)
 
     assert_equal 3, result.requests
     assert_equal client.calls[0][:points].last, client.calls[1][:points].first
@@ -57,7 +62,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 20, step_m: 20)
 
     error = assert_raises(Matching::Error) do
-      Matching::TripMatcher.new(client: FakeValhallaClient.new(nudge_metres: 20)).call(trip)
+      unheld(FakeValhallaClient.new(nudge_metres: 20)).call(trip)
     end
 
     assert_match(/from the track/, error.message)
@@ -67,7 +72,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
   test 'a match within the limit is accepted' do
     trip = trip_log(count: 20, step_m: 20)
 
-    result = Matching::TripMatcher.new(client: FakeValhallaClient.new(nudge_metres: 8)).call(trip)
+    result = unheld(FakeValhallaClient.new(nudge_metres: 8)).call(trip)
 
     assert_in_delta 8, result.max_offset_metres, 0.5
     assert_in_delta 8, result.offset_metres, 0.5
@@ -77,7 +82,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 30, step_m: 20)
 
     assert_raises(Matching::Error) do
-      Matching::TripMatcher.new(client: FakeValhallaClient.new(nudge_metres: 30, only: [14])).call(trip)
+      unheld(FakeValhallaClient.new(nudge_metres: 30, only: [14])).call(trip)
     end
   end
 
@@ -85,7 +90,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 30, step_m: 20)
     phone_activity('walking')
 
-    result = Matching::TripMatcher.new(client: FakeValhallaClient.new(nudge_metres: 30, only: [14])).call(trip)
+    result = unheld(FakeValhallaClient.new(nudge_metres: 30, only: [14])).call(trip)
 
     assert_operator result.max_offset_metres, :>, 15
     assert_operator result.offset_metres, :<, 1
@@ -96,7 +101,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     phone_activity('walking')
 
     assert_raises(Matching::Error) do
-      Matching::TripMatcher.new(client: FakeValhallaClient.new(nudge_metres: 30, only: (10..14).to_a)).call(trip)
+      unheld(FakeValhallaClient.new(nudge_metres: 30, only: (10..14).to_a)).call(trip)
     end
   end
 
@@ -104,7 +109,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 20, step_m: 20)
 
     assert_raises(Matching::Error) do
-      Matching::TripMatcher.new(client: FakeValhallaClient.new(error: Matching::Error.new('down'))).call(trip)
+      unheld(FakeValhallaClient.new(error: Matching::Error.new('down'))).call(trip)
     end
     assert_nil trip.reload.matched_at
   end
@@ -112,7 +117,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
   test 'a trip that already has a match is left alone unless forced' do
     trip = trip_log(count: 20, step_m: 20)
     client = FakeValhallaClient.new
-    matcher = Matching::TripMatcher.new(client: client)
+    matcher = Matching::TripMatcher.new(hold_out_metres: 0, client: client)
     matcher.call(trip)
 
     assert_equal :already_matched, matcher.call(trip).status
@@ -125,6 +130,6 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     trip = trip_log(count: 2, step_m: 20)
     trip.define_singleton_method(:coordinates) { [] }
 
-    assert_raises(Matching::Error) { Matching::TripMatcher.new(client: FakeValhallaClient.new).call(trip) }
+    assert_raises(Matching::Error) { Matching::TripMatcher.new(hold_out_metres: 0, client: FakeValhallaClient.new).call(trip) }
   end
 end
