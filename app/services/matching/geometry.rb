@@ -13,6 +13,11 @@ module Matching
       Math.hypot(east, north)
     end
 
+    # @return [Array<Float>] for each [lat, lon] point, the metres travelled to reach it from the first
+    def self.metres_along(points)
+      points.each_cons(2).each_with_object([0.0]) { |(from, to), along| along << (along.last + metres(from, to)) }
+    end
+
     # How far along the segment from-to a point projects, as a fraction from 0 (at from)
     # to 1 (at to); a point beyond an end counts as that end.
     def self.fraction_on_segment(point, from, to)
