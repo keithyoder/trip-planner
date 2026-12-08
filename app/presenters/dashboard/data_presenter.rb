@@ -35,6 +35,7 @@ module Dashboard
         gps: gps_data,
         device: log.data['device'],
         transport_mode: log.data['ios_activity'],
+        situation: situation,
         weather: weather_data,
         timestamp: log.timestamp.iso8601
       }
@@ -46,6 +47,26 @@ module Dashboard
 
     def travelling?
       trip_detector&.currently_travelling? || false
+    end
+
+    # :driving, :taxi or :on_foot, or nil when the log says nothing about how we are
+    # moving. A phone log is judged against the Pi (see Situation). A Pi log has no
+    # activity of its own, but while it reports the car moving we are in the car, which
+    # also clears a taxi icon left over from the phone when phone tracking is off.
+    def situation
+      if log.from_phone?
+        Situation.for(log, car_log_near_phone)
+      elsif log.data['gps_speed'].to_f > Situation::CAR_MOVING_MPS
+        :driving
+      end
+    end
+
+    def car_log_near_phone
+      window = Situation::SAME_TIME_WINDOW
+      gap = TelemetryLog.sanitize_sql_array(['ABS(EXTRACT(EPOCH FROM timestamp - ?::timestamptz))', log.timestamp])
+
+      TelemetryLog.from_pi.where(timestamp: (log.timestamp - window)..(log.timestamp + window))
+                  .order(Arel.sql(gap)).first
     end
 
     # Locale-appropriate unit (miles for en, km for es/pt), as a plain
