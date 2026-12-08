@@ -15,7 +15,18 @@ class TelemetryLog < ApplicationRecord
   validates :mongo_id, presence: true, uniqueness: true
   validates :timestamp, presence: true
 
+  def from_phone?
+    data['device'].present? && data['device'] != 'pi'
+  end
+
+  # The Pi reports device "pi" (rows from before the field existed have none). Every
+  # other value is a phone, whose device is the person's name, so "from a phone" is
+  # defined as "not the Pi" and keeps working as phones are renamed or added.
+  PI_DEVICE_SQL = "(data->>'device' IS NULL OR data->>'device' = 'pi')"
+
   # Scopes
+  scope :from_pi, -> { where(PI_DEVICE_SQL) }
+  scope :from_phone, -> { where.not(PI_DEVICE_SQL) }
   scope :recent, -> { order(timestamp: :desc) }
   scope :with_gps, -> { where("data->>'gps_latitude' IS NOT NULL AND data->>'gps_longitude' IS NOT NULL") }
   scope :today, -> { where('timestamp >= ?', Time.zone.now.beginning_of_day) }

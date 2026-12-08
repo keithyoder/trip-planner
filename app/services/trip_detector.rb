@@ -76,7 +76,7 @@ class TripDetector
     logs_query = logs_query.where('timestamp <= ?', end_date) if end_date
 
     # Fetch logs
-    logs = logs_query.to_a
+    logs = drop_phone_logs_shadowed_by_pi(logs_query.to_a)
 
     # Return cached trips if no new logs
     if logs.empty?
@@ -305,6 +305,30 @@ class TripDetector
   end
 
   private
+
+  # If phone tracking was left on while the Pi reports the car moving, both describe
+  # the same journey and the phone's slightly different positions would zigzag the
+  # trip. Only the Pi's logs count then. A parked car with the Pi still on does not
+  # hide the phone: that is us walking away from it, and those logs are the trip.
+  def drop_phone_logs_shadowed_by_pi(logs)
+    return logs unless logs.any?(&:from_phone?)
+
+    window = Dashboard::Situation::SAME_TIME_WINDOW
+    # Looked up in the database, not just this batch: the Pi's logs for these
+    # minutes may already have been processed in an earlier run.
+    moving_times = TelemetryLog.from_pi
+                               .where(timestamp: (logs.first.timestamp - window)..(logs.last.timestamp + window))
+                               .where("(data->>'gps_speed')::float > ?", Dashboard::Situation::CAR_MOVING_MPS)
+                               .order(:timestamp).pluck(:timestamp)
+
+    logs.reject { |log| log.from_phone? && any_within?(moving_times, log.timestamp, window) }
+  end
+
+  # @param sorted_times [Array<Time>] ascending
+  def any_within?(sorted_times, time, window)
+    index = sorted_times.bsearch_index { |t| t >= time - window }
+    !index.nil? && sorted_times[index] <= time + window
+  end
 
   def to_radians(degrees)
     degrees * Math::PI / 180.0

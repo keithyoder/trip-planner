@@ -193,6 +193,13 @@ Every admin page uses `layouts/application`: `planner/_header` on wide screens, 
   2. `/var/log/nginx/trip-error.log`
   3. `/var/log/nginx/error.log`, which is mostly scanner noise
 - Boot-crash signature: `production.log` shows only repeated `[dotenv] Loaded .env.production` lines from different PIDs. Workers are dying at eager-load (see above).
+- **Reading production data (read-only) from the laptop:** a plain `ssh yoder@trip.tessi.com.br 'bin/rails runner ...'` fails with `RubyVersionMismatch`, because a non-interactive shell (even `bash -lc`) uses the system Ruby 3.2.3, not the app's 3.4. Passenger uses `/home/yoder/.rbenv/versions/3.4.13/bin/ruby` (`passenger_ruby` in `/etc/nginx/sites-enabled/trip`), so put that on `PATH`. Write the script to a local file, `scp` it to the server's `/tmp` (avoids nested-quote trouble), run it, then delete it:
+  ```bash
+  scp script.rb yoder@trip.tessi.com.br:/tmp/script.rb
+  ssh yoder@trip.tessi.com.br 'export PATH=$HOME/.rbenv/versions/3.4.13/bin:$PATH; cd /var/www/trip-planner/current && RAILS_ENV=production bundle exec rails runner /tmp/script.rb 2>&1 | grep -v dotenv; rm -f /tmp/script.rb'
+  ```
+  This reads prod without touching `.env.development`. Keep scripts read-only; a runner here has full write access to the prod database. Check `current/REVISION` to see which commit is deployed.
+- **Did the telemetry or step feed arrive?** `/var/log/telemetry-sync.log` holds only startup output and stack traces. The service's `Rails.logger` lines (`[✓] Saved: ...`, `[✓] Saved steps: ...`, `❌ ...`, `Unknown collection`, `Transient error`) go to `current/log/production.log`. For data, query the tables: `StepSample` (`started_at`, `ended_at`, `steps`, `distance`, `created_at`) and `TelemetryLog.maximum(:timestamp)`. Times are UTC in the database, while the server's local zone is UTC-3. One more `Saved steps` log line than rows is normal: a resent `_id` updates its row.
 
 ## Open work / context
 

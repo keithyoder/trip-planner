@@ -13,6 +13,37 @@ function formatNumber(value) {
   return new Intl.NumberFormat(APP_LOCALE).format(value)
 }
 
+// Glyph per on-foot activity. A log with no situation (stationary, unknown) says
+// nothing about how we are moving, so it keeps whatever icon is showing instead of
+// flipping back to the car.
+const MARKER_KINDS = {
+  automotive: 'car',
+  driving: 'car',
+  walking: 'bi-person-walking',
+  running: 'bi-person-running',
+  cycling: 'bi-bicycle'
+}
+
+// The server's `situation` decides taxi vs our own car, which the phone's
+// "automotive" cannot (see Dashboard::Situation). On foot, the phone's own
+// activity picks walking/running/cycling.
+function markerKindFor(data) {
+  if (data.situation === 'taxi') return 'bi-taxi-front'
+  if (data.situation === 'driving') return 'car'
+  if (data.situation === 'on_foot') return MARKER_KINDS[data.transport_mode]
+  return undefined
+}
+
+// The car is an image that rotates with the heading. People and bikes are glyphs in a
+// round badge that never rotates: a walking figure turned to a compass heading looks wrong.
+function markerIcon(kind) {
+  const html = kind === 'car'
+    ? `<div class="car-icon-container"><img src="${window.car_icon_path}" alt="car" /></div>`
+    : `<div class="person-icon-container"><i class="bi ${kind}"></i></div>`
+
+  return L.divIcon({ html, className: 'car-marker', iconSize: [32, 32], iconAnchor: [16, 16] })
+}
+
 // Dashboard Data Fetcher class
 class DashboardDataFetcher {
   constructor() {
@@ -149,7 +180,10 @@ function initializeDashboard() {
         
         window.lastTelemetryUpdate = new Date(data.timestamp).getTime()
         
-        this.updateTravellingStatus(data.travelling, data.transport_mode)
+        // "automotive" from the phone is a taxi or our car; the server tells which.
+        const mode = data.situation === 'taxi' ? 'taxi' : data.transport_mode
+        this.updateTravellingStatus(data.travelling, mode)
+        this.updateMarkerMode(data)
         this.updateOdometer(data.distance || 0)
         
         if (data.gps && data.gps.direction) {
@@ -249,8 +283,8 @@ function initializeDashboard() {
         const isStale = window.lastTelemetryUpdate &&
                       (Date.now() - window.lastTelemetryUpdate) > 5 * 60 * 1000
 
-        const MODE_LABELS = { automotive: 'Driving', driving: 'Driving', walking: 'Walking', running: 'Running', cycling: 'Cycling' }
-        const MODE_ICONS  = { automotive: 'bi-car-front', driving: 'bi-car-front', walking: 'bi-person-walking', running: 'bi-person-running', cycling: 'bi-bicycle' }
+        const MODE_LABELS = { automotive: 'Driving', driving: 'Driving', taxi: 'Taxi', walking: 'Walking', running: 'Running', cycling: 'Cycling' }
+        const MODE_ICONS  = { automotive: 'bi-car-front', driving: 'bi-car-front', taxi: 'bi-taxi-front', walking: 'bi-person-walking', running: 'bi-person-running', cycling: 'bi-bicycle' }
 
         if (isTravelling) {
           badge.classList.add('bg-success', 'text-white')
@@ -421,6 +455,7 @@ function initializeDashboard() {
 
         // Add current location marker if we have GPS data
         if (data?.gps) {
+          this.updateMarkerMode(data)
           this.updateMapLocation(data.gps)
           
           // Initialize heading if available and travelling
@@ -447,6 +482,7 @@ function initializeDashboard() {
         // Set up update function for async data loading
         window.updateMapWithData = (newData) => {
           if (newData?.gps) {
+            this.updateMarkerMode(newData)
             this.updateMapLocation(newData.gps)
             if (newData.travelling && newData.gps.heading !== undefined) {
               this.rotateCarIcon(newData.gps.heading)
@@ -466,18 +502,26 @@ function initializeDashboard() {
         }
       },
 
+      // Remembers the mode even before the marker exists, so the marker is created
+      // with the right icon, and swaps the icon in place when the mode changes.
+      updateMarkerMode(data) {
+        const kind = markerKindFor(data)
+        if (!kind || kind === window.currentMarkerKind) return
+
+        window.currentMarkerKind = kind
+        if (!window.currentMarker) return
+
+        window.currentMarker.setIcon(markerIcon(kind))
+        if (kind === 'car' && window.currentHeading !== undefined) {
+          this.rotateCarIcon(window.currentHeading)
+        }
+      },
+
       updateMapLocation(gps) {
         if (!window.dashboardMap) return
-        
+
         if (!window.currentMarker) {
-          const carIcon = L.divIcon({
-            html: `<div class="car-icon-container"><img src="${window.car_icon_path}" alt="car" /></div>`,
-            className: 'car-marker',
-            iconSize: [32, 32],
-            iconAnchor: [16, 16]
-          })
-          
-          window.currentMarker = L.marker([gps.lat, gps.lon], { icon: carIcon })
+          window.currentMarker = L.marker([gps.lat, gps.lon], { icon: markerIcon(window.currentMarkerKind || 'car') })
             .addTo(window.dashboardMap)
         } else {
           window.currentMarker.setLatLng([gps.lat, gps.lon])
