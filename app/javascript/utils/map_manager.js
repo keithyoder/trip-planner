@@ -108,15 +108,43 @@ export class MapManager {
             this.config.zoom
         );
 
-        // Add tile layer
-        L.tileLayer(this.config.tileLayerUrl, {
-            maxZoom: this.config.maxZoom,
-            attribution: this.config.attribution
-        }).addTo(this.map);
+        this.addTileLayer();
 
         this.addResetViewControl();
 
         return this;
+    }
+
+    // Our own tile server when `localTileUrl` is given, with OpenStreetMap as the
+    // fallback. The local server is only reachable while the production app is up and
+    // its map data covers just the route corridor, so outside it (or if it is down) the
+    // tiles error out and, after a few failures, we swap to OSM instead of leaving grey.
+    addTileLayer() {
+        const osm = () => L.tileLayer(this.config.tileLayerUrl, {
+            maxZoom: this.config.maxZoom,
+            attribution: this.config.attribution
+        });
+
+        if (!this.config.localTileUrl) {
+            osm().addTo(this.map);
+            return;
+        }
+
+        const local = L.tileLayer(this.config.localTileUrl, {
+            maxZoom: this.config.maxZoom,
+            attribution: this.config.attribution
+        }).addTo(this.map);
+
+        const MAX_TILE_ERRORS = 3;
+        let errors = 0;
+        local.on('tileerror', () => {
+            errors += 1;
+            if (errors < MAX_TILE_ERRORS) return;
+            console.warn('Local tile server failing, falling back to OpenStreetMap');
+            local.off('tileerror');
+            this.map.removeLayer(local);
+            osm().addTo(this.map);
+        });
     }
 
     // Set the map view to specific coordinates

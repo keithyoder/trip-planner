@@ -9,7 +9,11 @@ export default class extends Controller {
     const tripLogs = JSON.parse(this.containerTarget.dataset.tripLogs || '[]')
     const stops = JSON.parse(this.containerTarget.dataset.stops || '[]')
 
-    this.mapManager = new MapManager(this.containerTarget, { center: [0, 0], zoom: 12 })
+    this.mapManager = new MapManager(this.containerTarget, {
+      center: [0, 0],
+      zoom: 12,
+      localTileUrl: this.containerTarget.dataset.tileUrl || null
+    })
 
     if (tripLogs.length === 0) {
       console.warn("No trip logs for this day")

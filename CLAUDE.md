@@ -103,6 +103,7 @@ Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per 
 - To update: `bin/rails map_render:routes` writes `routes.geojson` (places on the routes are named first) and `region.geojson` (the area to download). Copy those and the three scripts to `~/map-render/` on the server and run `bash ~/map-render/setup.sh`. `DRY_RUN=1` reports the download size only. The task rewrites `region.geojson` only when a route's page leaves it (25 km of slack), and the server downloads again only when that file changes (about 3 GB). Delete `data/area.txt` on the server for fresher data, or the local `region.geojson` to shrink the area to the current routes.
 - The task reads whichever database Rails is connected to, and prints which one. The local copy of the routes can be far behind production.
 - A route that leaves the downloaded area renders blank there, without an error.
+- The trip log page shows `atlas-web` tiles through nginx at `/tiles/` (`WEB_TILES_URL`, config in `ops/map-render/nginx-tiles.conf`, rate-limited per IP, not behind login). After 3 failed tiles `MapManager` falls back to OpenStreetMap. Blank tiles outside the downloaded area are not errors, so they don't trigger the fallback.
 - Printed maps must keep the OpenStreetMap credit.
 
 ### Authentication
