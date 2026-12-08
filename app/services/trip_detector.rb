@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Turns the telemetry log stream into trips: runs of movement separated by stops
+# longer than a few minutes. Keeps state between calls so the live service only
+# reads new logs. Trips are saved as TripLog rows, which Stops::Detector then reads.
 class TripDetector
   MODE_THRESHOLDS = {
     'automotive' => { min_trip_distance: 200, min_trip_duration: 60 },

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# The trip log page: one calendar day of drives and stops on a map, as HTML or as
+# GeoJSON for the same day.
 class TripLogsController < ApplicationController
   # A day is a calendar day where we were, not in UTC: an evening drive in Recife
   # (UTC-3) is still that day even though it is already tomorrow in UTC. Running the

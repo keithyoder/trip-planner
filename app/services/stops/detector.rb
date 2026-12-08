@@ -1,4 +1,9 @@
+# frozen_string_literal: true
+
 module Stops
+  # Finds the stops of one calendar day: the gap between one TripLog's end and the
+  # next TripLog's start is where we stopped. A stop is keyed by its start_time (the
+  # end of the preceding TripLog), so re-running detection never duplicates a stop.
   class Detector
     def initialize(trip = nil)
       @trip = trip
