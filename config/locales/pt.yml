@@ -650,3 +650,11 @@ pt:
         cycling: "Pedalando"
         stationary: "Parado"
         unknown: "Desconhecido"
+    summary:
+      title: "Trecho"
+      start: "Início"
+      end: "Fim"
+      duration: "Duração"
+      distance: "Distância"
+      avg_speed: "Velocidade média"
+      max_speed: "Velocidade máxima"

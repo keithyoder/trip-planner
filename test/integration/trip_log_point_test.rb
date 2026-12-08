@@ -90,4 +90,16 @@ class TripLogPointTest < ActionDispatch::IntegrationTest
 
     assert_response :unauthorized
   end
+
+  test 'the day page carries each trip\'s summary for the click popup' do
+    with_class_method(TelemetryLog, :timezone_on, ->(_date) { 'America/Recife' }) do
+      get trip_logs_path(date: '2026-12-07')
+    end
+
+    trips = JSON.parse(css_select('#trip-log-map').first['data-trip-logs'])
+    summary = trips.sole['summary']
+
+    assert_equal 'Trip', summary['title']
+    assert_equal '22:00:00', summary['rows'].find { |r| r['label'] == 'Start' }['value']
+  end
 end

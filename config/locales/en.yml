@@ -649,3 +649,11 @@ en:
         cycling: "Cycling"
         stationary: "Stationary"
         unknown: "Unknown"
+    summary:
+      title: "Trip"
+      start: "Start"
+      end: "End"
+      duration: "Duration"
+      distance: "Distance"
+      avg_speed: "Average speed"
+      max_speed: "Max speed"

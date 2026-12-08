@@ -62,6 +62,8 @@ class TripLogsController < ApplicationController
     @summary = TripLog.summary_for(@trip_logs)
     @fuel_used = TelemetryLog.total_fuel_used(@trip_logs)
     @presenter = TripLogs::DaySummaryPresenter.new(@summary, @fuel_used)
+    # Inside use_day_timezone, so Time.zone is where we were that day.
+    @trip_summaries = @trip_logs.to_h { |log| [log.id, TripLogs::TripSummaryPresenter.new(log).as_json] }
   end
 
   def use_day_timezone(&)
