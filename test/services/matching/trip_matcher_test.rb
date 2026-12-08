@@ -78,15 +78,20 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     assert_in_delta 8, result.offset_metres, 0.5
   end
 
-  test 'a car is judged by its worst point' do
+  test 'a point the match cannot explain stays as recorded, with the track either side of it' do
     trip = trip_log(count: 30, step_m: 20)
 
-    assert_raises(Matching::Error) do
-      unheld(FakeValhallaClient.new(nudge_metres: 30, only: [14])).call(trip)
-    end
+    result = unheld(FakeValhallaClient.new(nudge_metres: 8, extra: { 14 => 30 })).call(trip)
+
+    pairs = trip.reload.coordinates.zip(trip.matched_coordinates)
+    assert_equal 3, result.unmatched_points # the stray point and its neighbours, 20 m away
+    assert(pairs.values_at(13, 14, 15).all? { |raw, matched| raw == matched })
+    assert(pairs.values_at(12, 16).all? { |raw, matched| Matching::Geometry.metres(raw.reverse, matched.reverse) > 7 })
+    assert_in_delta 8, result.offset_metres, 0.5
+    assert_operator result.max_offset_metres, :>, 15
   end
 
-  test 'a walk is judged by its 95th percentile, so one stray point does not refuse it' do
+  test 'a lone stray point does not refuse a walk either' do
     trip = trip_log(count: 30, step_m: 20)
     phone_activity('walking')
 
@@ -96,7 +101,7 @@ class MatchingTripMatcherTest < ActiveSupport::TestCase
     assert_operator result.offset_metres, :<, 1
   end
 
-  test 'a walk with many points off the track is still refused' do
+  test 'a trip with many points off the track is still refused' do
     trip = trip_log(count: 30, step_m: 20)
     phone_activity('walking')
 

@@ -19,15 +19,15 @@ module Matching
     # is a few metres), only a longer request.
     THIN_METRES = 15
     CHUNK_POINTS = 300
-    # A match that moves points further than this is not trusted: the road network may
-    # be missing the way we actually took (a footpath, an unmapped track), and the raw
-    # line is then the better record.
+    # A point the match moves further than this was not on the route it found: the road
+    # network may be missing the way we took (a footpath, an unmapped U-turn), and the
+    # point stays as recorded, with MARGIN_METRES of track on either side of it.
     MAX_OFFSET_METRES = 15
-    # On foot the phone's track is noisy (its own accuracy is 5 to 15 m), so a lone point
-    # can sit well off the street we walked on. Walks are judged by this share of their
-    # points, not by the worst one; a car, tracked by the Pi, is judged by the worst.
-    LENIENT_COSTINGS = %w[pedestrian].freeze
-    OFFSET_PERCENTILE = 0.95
+    MARGIN_METRES = 30
+    # A trip with more than this share of its track off the route is not trusted at all, and
+    # stays unmatched. On foot the phone's track is noisy (its own accuracy is 5 to 15 m),
+    # so a few stray points are expected.
+    MAX_UNMATCHED_SHARE = 0.05
     # How much of each end of a trip is left as recorded. At most a quarter of the trip,
     # so a short walk still has something to match.
     HOLD_OUT_METRES = 100
@@ -38,13 +38,15 @@ module Matching
     COSTING = { 'walking' => 'pedestrian', 'running' => 'pedestrian', 'cycling' => 'bicycle' }.freeze
     DEFAULT_COSTING = 'auto'
 
-    # offset_metres is the figure the limit was applied to; max_offset_metres is the worst point.
-    # held_out_points is how many points, at the two ends together, kept their raw position.
+    # offset_metres is the worst offset among the points that were snapped; max_offset_metres is
+    # the worst point of all. held_out_points is how many points, at the two ends together,
+    # kept their raw position, and unmatched_points how many in the middle did.
     Result = Struct.new(:status, :points_sent, :requests, :offset_metres, :max_offset_metres, :held_out_points,
-                        keyword_init: true)
-    # line is the snapped [lat, lon] for each raw point, in order.
-    Match = Struct.new(:line, :points_sent, :requests, :offset_metres, :max_offset_metres, :held_out_points)
-    Piece = Struct.new(:snapped, :judged, :worst)
+                        :unmatched_points, keyword_init: true)
+    # line is the [lat, lon] for each raw point, in order, snapped except where left as recorded.
+    Match = Struct.new(:line, :points_sent, :requests, :offset_metres, :max_offset_metres, :held_out_points,
+                       :unmatched_points)
+    Piece = Struct.new(:snapped, :offsets)
 
     def initialize(client: ValhallaClient.new, hold_out_metres: HOLD_OUT_METRES)
       @client = client
@@ -62,7 +64,7 @@ module Matching
       trip_log.update!(matched_geom: TripLog.build_linestring(found.line.map(&:reverse)), matched_at: Time.current)
       Result.new(status: :matched, points_sent: found.points_sent, requests: found.requests,
                  offset_metres: found.offset_metres, max_offset_metres: found.max_offset_metres,
-                 held_out_points: found.held_out_points)
+                 held_out_points: found.held_out_points, unmatched_points: found.unmatched_points)
     end
 
     # The matched line for a trip, without saving it.
@@ -74,7 +76,7 @@ module Matching
       sent = thin(middle)
       costing = COSTING.fetch(TripLogs::TripMode.for(trip_log), DEFAULT_COSTING)
       pieces = chunk(sent).map { |indexes| match_chunk(middle, indexes, costing, trip_log) }
-      build_match(pieces, raw, first..last, sent.size)
+      build_match(pieces, raw, first..last, sent.size, trip_log)
     end
 
     private
@@ -89,13 +91,8 @@ module Matching
     # The indexes of the first and last point that are matched: those at least the hold-out
     # distance in from each end of the trip.
     def matched_bounds(raw, trip_log)
-      along = Geometry.metres_along(raw)
-      hold = [@hold_out_metres, along.last / 4].min
-      first = along.index { |d| d >= hold }
-      last = along.rindex { |d| along.last - d >= hold }
-      raise Error, "Trip log #{trip_log.id} has nothing left to match once its ends are held out" if last <= first
-
-      [first, last]
+      Unmatched.bounds(raw, @hold_out_metres) ||
+        raise(Error, "Trip log #{trip_log.id} has nothing left to match once its ends are held out")
     end
 
     # Matches the stretch of the trip between two sent points and snaps every raw point
@@ -104,8 +101,7 @@ module Matching
       route = route_for(indexes.map { |i| raw[i] }, costing, trip_log)
       stretch = raw[indexes.first..indexes.last]
       snapped = Snapper.new(route).snap(stretch)
-      offsets = stretch.zip(snapped).map { |point, spot| Geometry.metres(point, spot) }.sort
-      Piece.new(snapped, check(offsets, costing, trip_log), offsets.last)
+      Piece.new(snapped, stretch.zip(snapped).map { |point, spot| Geometry.metres(point, spot) })
     end
 
     def route_for(sent, costing, trip_log)
@@ -115,46 +111,49 @@ module Matching
     end
 
     def check_coverage(route, sent, trip_log)
-      followed = Geometry.metres_along(route).last
-      asked = Geometry.metres_along(sent).last
+      followed, asked = [route, sent].map { |points| Geometry.metres_along(points).last }
       return if followed >= asked * MIN_ROUTE_SHARE
 
       raise Error, "Matcher followed only #{followed.round} m of #{asked.round} m of trip log #{trip_log.id}; " \
                    'keeping the raw line'
     end
 
-    # The offset the limit is applied to; refuses the match if it is over.
-    def check(sorted_offsets, costing, trip_log)
-      judged = judged_offset(sorted_offsets, costing)
-      refuse(trip_log, judged, costing) if judged > MAX_OFFSET_METRES
-      judged
-    end
-
-    def judged_offset(sorted_offsets, costing)
-      return sorted_offsets.last unless LENIENT_COSTINGS.include?(costing)
-
-      sorted_offsets[((sorted_offsets.size - 1) * OFFSET_PERCENTILE).round]
-    end
-
-    def refuse(trip_log, offset, costing)
-      raise Error, "Match for trip log #{trip_log.id} is #{offset.round(1)} m from the track " \
-                   "(limit #{MAX_OFFSET_METRES} m, #{costing}); keeping the raw line"
-    end
-
     # A stretch after the first begins at the point the one before ended on, which that
-    # one has already snapped, so its first point is dropped. The held-out ends go back on
-    # as recorded.
-    def build_match(pieces, raw, matched, sent_count)
-      line = with_ends_back(raw, matched, pieces)
+    # one has already snapped, so its first point is dropped. The points that did not
+    # match, and the held-out ends, go in as recorded.
+    def build_match(pieces, raw, matched, sent_count, trip_log)
+      offsets = joined(pieces, :offsets)
+      middle = raw[matched]
+      refuse_if_too_far(middle, offsets, trip_log)
+      recorded = Unmatched.indexes(middle, offsets, limit: MAX_OFFSET_METRES, margin: MARGIN_METRES)
+      line = with_ends(raw, matched, Unmatched.restore(joined(pieces, :snapped), middle, recorded))
+      Match.new(line, sent_count, pieces.size, worst_snapped(offsets, recorded), offsets.max,
+                raw.size - matched.size, recorded.size)
+    end
+
+    def with_ends(raw, matched, middle_line)
+      line = raw[0...matched.first] + middle_line + raw[(matched.last + 1)..]
       raise Error, "Snapped #{line.size} points for a line of #{raw.size}" unless line.size == raw.size
 
-      Match.new(line, sent_count, pieces.size, pieces.map(&:judged).max, pieces.map(&:worst).max,
-                raw.size - matched.size)
+      line
     end
 
-    def with_ends_back(raw, matched, pieces)
-      snapped = pieces.each_with_index.flat_map { |piece, i| i.zero? ? piece.snapped : piece.snapped.drop(1) }
-      raw[0...matched.first] + snapped + raw[(matched.last + 1)..]
+    def worst_snapped(offsets, recorded)
+      offsets.values_at(*(offsets.each_index.to_a - recorded)).max || 0
+    end
+
+    def joined(pieces, field)
+      pieces.each_with_index.flat_map do |piece, i|
+        i.zero? ? piece.public_send(field) : piece.public_send(field).drop(1)
+      end
+    end
+
+    def refuse_if_too_far(middle, offsets, trip_log)
+      share = Unmatched.share(middle, offsets, limit: MAX_OFFSET_METRES)
+      return unless share > MAX_UNMATCHED_SHARE
+
+      raise Error, "Match for trip log #{trip_log.id} is more than #{MAX_OFFSET_METRES} m from the track for " \
+                   "#{(share * 100).round(1)}% of it (worst #{offsets.max.round} m); keeping the raw line"
     end
 
     # The indexes of the points worth sending: the first, then each one at least
