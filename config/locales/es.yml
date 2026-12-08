@@ -645,3 +645,11 @@ es:
         cycling: "En bicicleta"
         stationary: "Detenido"
         unknown: "Desconocido"
+    summary:
+      title: "Tramo"
+      start: "Inicio"
+      end: "Fin"
+      duration: "Duración"
+      distance: "Distancia"
+      avg_speed: "Velocidad media"
+      max_speed: "Velocidad máxima"

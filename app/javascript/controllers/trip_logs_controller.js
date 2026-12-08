@@ -24,6 +24,7 @@ export default class extends Controller {
       tripLogs.forEach((tripLog, i) => {
         const line = this.mapManager.addPolyline(tripLog.coordinates, { color: colors[i % colors.length], weight: 4, opacity: 0.8 })
         this.attachPointHover(line, tripLog.id)
+        line.bindPopup(this.readoutContent(tripLog.summary.title, tripLog.summary.rows), { className: 'trip-summary-popup' })
       })
 
       // A trip ends where the car stopped moving and the next begins where it moved
@@ -55,10 +56,10 @@ export default class extends Controller {
 
   // Hovering a trip shows what was recorded at that spot: the time, speed, how we were
   // moving, and every other reading in the nearest log. The line carries no per-point
-  // data, so the server looks the spot up. Clicking does the same, for touch screens.
+  // data, so the server looks the spot up. Clicking opens the trip's own summary instead.
   attachPointHover(line, tripLogId) {
-    line.on('mousemove click', event => this.queuePointLookup(tripLogId, event.latlng))
-    line.on('mouseout', () => this.hidePoint())
+    line.on('mousemove', event => this.queuePointLookup(tripLogId, event.latlng))
+    line.on('mouseout popupopen', () => this.hidePoint())
   }
 
   // Waits a moment after the mouse moves, and only asks about where it ended up, so a
@@ -106,16 +107,21 @@ export default class extends Controller {
     this.pointTooltip.setLatLng(position).setContent(this.pointContent(point)).addTo(map)
   }
 
+  pointContent(point) {
+    return this.readoutContent(point.time, point.rows)
+  }
+
+  // A title over a table of label/value rows, for the hover readout and the trip summary.
   // Built from DOM nodes with textContent: the values are readings from the logs, and
   // they should never be parsed as HTML.
-  pointContent(point) {
+  readoutContent(titleText, rows) {
     const box = document.createElement('div')
     const title = document.createElement('strong')
-    title.textContent = point.time
+    title.textContent = titleText
     box.append(title)
 
     const table = document.createElement('table')
-    point.rows.forEach(({ label, value }) => {
+    rows.forEach(({ label, value }) => {
       const row = table.insertRow()
       row.insertCell().textContent = label
       row.insertCell().textContent = value

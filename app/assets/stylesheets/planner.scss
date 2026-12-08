@@ -179,13 +179,18 @@
   }
 }
 
-// The readout when hovering a trip on the trip log map. Leaflet's own tooltip is a
-// small white label; this one holds a table of readings, so it needs room.
+// The readout when hovering a trip on the trip log map, and the summary a click opens.
+// Leaflet's own tooltip is a small white label; these hold a table of readings, so they
+// need room.
 .trip-point-tooltip {
   padding: 8px 10px;
+  white-space: nowrap;
+}
+
+.trip-point-tooltip,
+.trip-summary-popup .leaflet-popup-content {
   font-size: 0.8rem;
   line-height: 1.35;
-  white-space: nowrap;
 
   table {
     margin-top: 4px;
@@ -200,4 +205,8 @@
     font-weight: 600;
     text-align: right;
   }
+}
+
+.trip-summary-popup .leaflet-popup-content {
+  margin: 10px 12px;
 }
