@@ -22,6 +22,13 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   WALKING_MIN_SPEED = 0.3 # m/s
   WALKING_MIN_STEP = 3 # metres between fixes
 
+  # Walking to a taxi and driving off is one run of movement with no stop between, but
+  # two different journeys. A trip is split when the kind of movement (on foot, by bike,
+  # by vehicle) changes. The phone's activity label flickers, so the new kind has to
+  # hold for this many fixes in a row before it counts; fixes the phone labels
+  # "unknown" or "stationary" never trigger a split.
+  MODE_SWITCH_LOGS = 3
+
   attr_reader :current_trip
 
   EARTH_RADIUS_METERS = 6_371_000
@@ -165,25 +172,13 @@ class TripDetector # rubocop:disable Metrics/ClassLength
 
         if current_trip.nil?
           # Start new trip
-          @current_trip = {
-            start_time: timestamp,
-            start_lat: lat,
-            start_lon: lon,
-            end_time: timestamp,
-            end_lat: lat,
-            end_lon: lon,
-            max_speed: speed,
-            total_distance: 0,
-            points: [log]
-          }
+          @current_trip = new_trip(log, speed)
         else
-          # Continue current trip
-          current_trip[:total_distance] += distance_moved if distance_moved.positive?
-          current_trip[:end_time] = timestamp
-          current_trip[:end_lat] = lat
-          current_trip[:end_lon] = lon
-          current_trip[:max_speed] = [current_trip[:max_speed], speed].max
-          current_trip[:points] << log
+          held = continue_or_hold(current_trip, log, speed, distance_moved)
+          if held
+            next_trip_id += 1 if record_finalized_trip(new_trips, next_trip_id)
+            @current_trip = trip_from_pending(held)
+          end
         end
       elsif current_trip
         # Vehicle stopped or stationary
@@ -365,6 +360,91 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     MODE_THRESHOLDS[mode] || DEFAULT_THRESHOLDS
   end
 
+  # What kind of movement a log shows: :foot, :cycling or :vehicle, or nil when it has
+  # no opinion (a phone fix labelled unknown or stationary). The Pi only sits in a car.
+  def movement_class(log)
+    case log.data['ios_activity']
+    when 'walking', 'running' then :foot
+    when 'cycling' then :cycling
+    when 'automotive', 'driving' then :vehicle
+    else :vehicle unless log.from_phone?
+    end
+  end
+
+  def new_trip(log, speed)
+    lat, lon = coordinates_of(log)
+    {
+      start_time: log.timestamp, start_lat: lat, start_lon: lon,
+      end_time: log.timestamp, end_lat: lat, end_lon: lon,
+      max_speed: speed, total_distance: 0, points: [log],
+      movement_class: movement_class(log), pending: []
+    }
+  end
+
+  def coordinates_of(log)
+    [log.data['gps_latitude'].to_f, log.data['gps_longitude'].to_f]
+  end
+
+  def append_point(trip, log, speed, distance_moved)
+    trip[:total_distance] += distance_moved if distance_moved.positive?
+    trip[:max_speed] = [trip[:max_speed], speed].max
+    trip[:points] << log
+    trip[:end_time] = log.timestamp
+    trip[:end_lat], trip[:end_lon] = coordinates_of(log)
+  end
+
+  def flush_pending(trip)
+    (trip[:pending] || []).each { |held| append_point(trip, held[:log], held[:speed], held[:distance]) }
+    trip[:pending] = []
+  end
+
+  # Adds a moving fix to the trip, unless it is a different kind of movement. Those
+  # are held aside, and returned once there are enough in a row to call it a new
+  # journey (nil until then, and always nil for a fix that belongs to the trip).
+  def continue_or_hold(trip, log, speed, distance_moved)
+    next_class = movement_class(log)
+    trip[:movement_class] ||= next_class
+
+    if next_class.nil? || next_class == trip[:movement_class]
+      flush_pending(trip)
+      append_point(trip, log, speed, distance_moved)
+      nil
+    else
+      hold_for_mode_switch(trip, { log: log, speed: speed, distance: distance_moved }, next_class)
+    end
+  end
+
+  # Returns the held fixes once there are MODE_SWITCH_LOGS of the new kind in a row.
+  def hold_for_mode_switch(trip, fix, next_class)
+    pending = (trip[:pending] ||= [])
+    flush_pending(trip) if pending.any? && movement_class(pending.last[:log]) != next_class
+    trip[:pending] << fix
+    return nil if trip[:pending].size < MODE_SWITCH_LOGS
+
+    held = trip[:pending]
+    trip[:pending] = []
+    held
+  end
+
+  # Ends the current trip into the caller's list, as the stop paths do. False when
+  # it was too short to count as a trip.
+  def record_finalized_trip(new_trips, trip_id)
+    finalized = finalize_trip(current_trip, trip_id, thresholds_for(current_trip))
+    return false unless finalized
+
+    new_trips << finalized
+    @cached_trips << finalized
+    true
+  end
+
+  # The new trip starts at the first held fix. The distance from the old trip's last
+  # point to it is in neither trip: the gap is drawn as a connector instead.
+  def trip_from_pending(held)
+    trip = new_trip(held.first[:log], held.first[:speed])
+    held.drop(1).each { |entry| append_point(trip, entry[:log], entry[:speed], entry[:distance]) }
+    trip
+  end
+
   # Most recent known activity wins — falls back to automotive when the
   # trip has no iOS-sourced points yet (Pi-only, or before classification).
   def dominant_mode(points)
@@ -377,6 +457,9 @@ class TripDetector # rubocop:disable Metrics/ClassLength
 
   # rubocop:disable Metrics/AbcSize,Metrics/MethodLength
   def finalize_trip(current_trip, trip_id, thresholds = thresholds_for(current_trip))
+    # A different kind of movement that never lasted long enough to split the trip
+    # still happened, so it belongs to this trip.
+    flush_pending(current_trip)
     trip_duration = current_trip[:end_time] - current_trip[:start_time]
     return nil if current_trip[:total_distance] < thresholds[:min_trip_distance] ||
                   trip_duration < thresholds[:min_trip_duration]

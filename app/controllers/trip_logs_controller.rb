@@ -29,6 +29,16 @@ class TripLogsController < ApplicationController
     end
   end
 
+  # What we recorded at one spot on a trip, for the hover on the map: the log nearest
+  # to ?lat=&lon=. The map only has the line, so it asks where the line was touched.
+  def point
+    trip_log = TripLog.find(params[:id])
+    log = TelemetryLog.nearest_to(coordinate(:lat), coordinate(:lon), within: trip_log.start_time..trip_log.end_time)
+    raise ActiveRecord::RecordNotFound, "No telemetry log within trip log #{trip_log.id}" unless log
+
+    render json: TripLogs::PointPresenter.new(log, zone: TelemetryLog.timezone_at(log.timestamp)).as_json
+  end
+
   def today
     @trip_logs = TripLog.today.recent
 
@@ -39,6 +49,12 @@ class TripLogsController < ApplicationController
   end
 
   private
+
+  def coordinate(name)
+    Float(params.require(name))
+  rescue ArgumentError
+    raise ActionController::BadRequest, "#{name} must be a number"
+  end
 
   def load_day
     @trip_logs = TripLog.on_date(@date).order(:start_time).to_a
