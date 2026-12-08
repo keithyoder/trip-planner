@@ -33,7 +33,7 @@ module TripLogs
     def rows
       [[:start, clock(trip_log.start_time)], [:end, clock(trip_log.end_time)],
        [:duration, duration], [:distance, distance],
-       [:avg_speed, speed(trip_log.avg_speed)], [:max_speed, speed(trip_log.max_speed)]]
+       [:avg_speed, speed(average_speed)], [:max_speed, speed(trip_log.max_speed)]]
         .filter_map { |key, value| { label: t(key), value: value } if value }
     end
 
@@ -50,6 +50,14 @@ module TripLogs
 
     def distance
       localized(trip_log.distance, 2).to_s(units: true)
+    end
+
+    # The distance shown divided by the duration shown, so the three always agree. The
+    # stored average is the detector's own figure, from a slightly different distance.
+    def average_speed
+      return unless trip_log.duration.positive?
+
+      trip_log.distance.to_units(:meters).value / trip_log.duration
     end
 
     def speed(metres_per_second)
