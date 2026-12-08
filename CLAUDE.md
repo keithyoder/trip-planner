@@ -53,6 +53,7 @@ Use service objects and concerns rather than fat models. Code is grouped into na
 | `Renderer::Map::Pdf`, `Renderer::Text::Pdf` | PDF atlas (parallel namespaces); shared `Renderer::WaypointIconography`, `Renderer::SurfaceStyling`. `Renderer::DayPlanPdf` joins one day's map and text pages. Needs DejaVu Sans + Bootstrap Icons TTF |
 | `Receipt::` | NFC-e import: `Receipt::Detector` → `Receipt::Detectors::Brazil` → `Receipt::Adapters::Brazil::Nfce`. Peru/Argentina/Chile/Bolivia adapters are stubs that raise `NotImplementedError` |
 | `Fuel::` | `Fuel::FillUp` (table `fuel_fill_ups`) → `Expense` → `Stop` → `Trip`. It is both the transaction record and the live fuel-state cache; `TelemetrySyncService` updates its running totals |
+| `Matching::` | Snaps a trip's raw line to the road network with Valhalla (`trace_route`): `TripMatcher` thins, chunks, checks and stores `trip_logs.matched_geom`; `ValhallaClient`, `Polyline`, `Geometry`. `TripLogs::TripMode` says how a trip was moving (also used by the trip popup). See Road matching |
 | `Stops::` | `Stops::Detector` finds stops from gaps between `TripLog` segments |
 | `NetworkCoverage::` | Carrier coverage: fetchers, `RouteSignal` + `SignalSmoother` for the printed map, `Union` (scoped **per route**, not per trip) and `RouteCoverageBuilder` for the route page's overlay. See Mobile coverage |
 | `Follow::` | Read-only viewer pages under `/follow`: `Days` (a route is a day; rest days fill the gaps, grouped by arrival country) and `PlannedDay` (stats, timed stops, altitude, sun, expected weather). Weather is read from cached `WeatherEstimate` rows only, never fetched during a viewer request |
@@ -105,6 +106,16 @@ Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per 
 - A route that leaves the downloaded area renders blank there, without an error.
 - The trip log page shows `atlas-web` tiles through nginx at `/tiles/` (`WEB_TILES_URL`, config in `ops/map-render/nginx-tiles.conf`, rate-limited per IP, not behind login). After 3 failed tiles `MapManager` falls back to OpenStreetMap. Blank tiles outside the downloaded area are not errors, so they don't trigger the fallback.
 - Printed maps must keep the OpenStreetMap credit.
+
+### Road matching
+
+`bin/rails 'trip_logs:match[2026-12-07]'` snaps a day's trips (default: yesterday; add `,force` to redo) and stores the result in `trip_logs.matched_geom`, with `matched_at`. The raw `geom` is never changed, and distances and speeds still come from it. Nothing runs automatically yet, and nothing draws the matched line yet.
+
+- `VALHALLA_URL` says which server. Only the public demo (`https://valhalla1.openstreetmap.de`) has been used so far: it has fair-use limits and is not meant for production, so the client waits a second between requests. The plan is a Valhalla of our own on the server, built from the same corridor as the tile server.
+- Trips go in as `pedestrian` (walking, running), `bicycle` or `auto`, by `TripLogs::TripMode`. A match that moves any point more than 15 m is refused (`Matching::Error`) and the trip stays unmatched. On the Dec 7 walks the largest offsets were 11-14 m, so that limit is tight for phone tracks.
+- A failure is logged to `production.log` and printed; the task exits non-zero. Failed trips are simply retried by running it again.
+- `TripDetector#save_trip` keeps a trip's match when a re-run produces exactly the same line, and clears it when the line differs.
+- Our location goes to whatever server `VALHALLA_URL` names. Stadia's map matching needs a paid plan (a free key got a 403).
 
 ### Authentication
 

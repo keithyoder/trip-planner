@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "ltree"
   enable_extension "pg_catalog.plpgsql"
@@ -235,6 +235,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "trip_id"
+    t.geography "matched_geom", limit: {srid: 4326, type: "line_string", geographic: true}
+    t.datetime "matched_at"
     t.index ["geom"], name: "index_trip_logs_on_geom", using: :gist
     t.index ["start_time"], name: "index_trip_logs_on_start_time", unique: true
     t.index ["trip_id"], name: "index_trip_logs_on_trip_id"

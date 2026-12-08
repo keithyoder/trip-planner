@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+# Answers every request with the points it was given, moved east (across the track,
+# which runs north) by `nudge_metres`: all of them, or only those at the `only` indexes.
+class FakeValhallaClient
+  METRES_PER_DEGREE = 111_320.0
+
+  attr_reader :calls
+
+  def initialize(nudge_metres: 0, only: nil, error: nil)
+    @nudge = nudge_metres
+    @only = only
+    @error = error
+    @calls = []
+  end
+
+  def trace_route(points, costing:)
+    raise @error if @error
+
+    @calls << { points: points, costing: costing }
+    points.each_with_index.map { |(lat, lon), i| [lat, lon + east_degrees(lat, i)] }
+  end
+
+  private
+
+  def east_degrees(lat, index)
+    return 0 if @only && !@only.include?(index)
+
+    @nudge / (METRES_PER_DEGREE * Math.cos(lat * Math::PI / 180))
+  end
+end

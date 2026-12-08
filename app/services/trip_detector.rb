@@ -277,7 +277,11 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   end
 
   def save_trip(trip_hash)
-    TripLog.upsert(trip_log_attributes(trip_hash), unique_by: :start_time) # start_time is the unique key
+    attributes = trip_log_attributes(trip_hash)
+    # A re-run keeps a trip's road match only while its raw line is the same one the
+    # match was made from; a changed line makes the stored match wrong.
+    attributes.merge!(matched_geom: nil, matched_at: nil) if line_changed?(attributes)
+    TripLog.upsert(attributes, unique_by: :start_time) # start_time is the unique key
 
     # Return the trip log
     TripLog.find_by(start_time: trip_hash[:start_time])
@@ -329,6 +333,17 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     return [min_speed, max_stationary_distance] unless log.data['ios_activity'] == 'walking'
 
     [[min_speed, WALKING_MIN_SPEED].min, [max_stationary_distance, WALKING_MIN_STEP].min]
+  end
+
+  # Whether a saved trip with this start time has a different line from the one about
+  # to replace it. Compared exactly, vertex by vertex, in the database. A new trip has
+  # nothing to keep or lose.
+  def line_changed?(attributes)
+    existing = TripLog.find_by(start_time: attributes[:start_time])
+    return false unless existing
+
+    !TripLog.where(id: existing.id)
+            .exists?(['ST_OrderingEquals(geom::geometry, ST_GeomFromEWKT(?))', attributes[:geom]])
   end
 
   def trip_log_attributes(trip_hash)

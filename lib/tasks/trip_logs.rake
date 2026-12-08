@@ -38,4 +38,29 @@ namespace :trip_logs do # rubocop:disable Metrics/BlockLength
       puts "  - #{trip.name}: #{trip.distance_km} km, #{trip.duration_minutes} min"
     end
   end
+
+  desc 'Snap a day\'s trips to the road network (default: yesterday). VALHALLA_URL says where; ' \
+       'pass force to match trips that already have a match'
+  task :match, %i[date force] => :environment do |_t, args|
+    date = args[:date] ? Date.parse(args[:date]) : Time.find_zone(TelemetryLog.current_timezone).today - 1
+    trips = Time.use_zone(TelemetryLog.timezone_on(date)) { TripLog.on_date(date).order(:start_time).to_a }
+    abort "No trips on #{date}" if trips.empty?
+
+    matcher = Matching::TripMatcher.new
+    failures = trips.count do |trip|
+      result = matcher.call(trip, force: args[:force].present?)
+      puts "trip #{trip.id}: #{result.status}"
+      if result.status == :matched
+        puts "  #{result.points_sent} points in #{result.requests} requests; " \
+             "offset #{result.offset_metres.round(1)} m, worst point #{result.max_offset_metres.round(1)} m"
+      end
+      false
+    rescue Matching::Error => e
+      Rails.logger.error("Map matching failed for trip log #{trip.id}: #{e.message}")
+      warn "trip #{trip.id}: FAILED - #{e.message}"
+      true
+    end
+
+    abort "#{failures} of #{trips.size} trips could not be matched" if failures.positive?
+  end
 end
