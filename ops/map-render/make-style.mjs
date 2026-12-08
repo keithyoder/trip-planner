@@ -4,6 +4,9 @@
 // Usage (setup.sh runs it): node make-style.mjs local base > styles/atlas-base.json
 // "base" is the ground and roads; "labels" is the names and road numbers alone,
 // on a see-through background, so the app can draw the route between the two.
+// Those two are the printed maps. "web" is everything in one style, for the
+// browser's map tiles: Leaflet draws the route above the tiles anyway, so one
+// tile per square is enough.
 //
 // Sizes are in logical pixels; the app asks for 1.5 of them per printed point
 // (TileServerFetcher::PIXELS_PER_POINT). A whole-day map is around zoom 8, a
@@ -13,7 +16,20 @@
 // OpenStreetMap's name in that language, where it has one.
 const language = process.argv[2] || 'local';
 const part = process.argv[3];
-if (part !== 'base' && part !== 'labels') throw new Error('Say which part of the map to draw: base or labels');
+if (!['base', 'labels', 'web'].includes(part)) throw new Error('Say which part of the map to draw: base, labels or web');
+
+// What differs between the printed maps and the web map. Everything not listed
+// here is shared, so changing a colour or a layer in this file changes both.
+// "print" is what the PDFs use: leave it empty and they stay exactly as they are.
+// "web" starts the same; change it here without touching the printed maps.
+//   labelScale: multiplies every label's text size
+//   roadScale:  multiplies the width of the roads (not tracks or ferries) and their dark edges
+const TUNING = {
+  print: {},
+  web: {},
+};
+const target = part === 'web' ? 'web' : 'print';
+const tuning = { labelScale: 1, roadScale: 1, ...TUNING[target] };
 
 const color = {
   paper: '#f3ead3',
@@ -328,8 +344,28 @@ const style = {
   ],
 };
 
+// Multiplies a number, or the values of a zoom-interpolated number: stops are
+// [zoom, value, zoom, value...] after the three leading elements.
+function scaled(value, factor) {
+  if (typeof value === 'number') return value * factor;
+  if (Array.isArray(value) && value[0] === 'interpolate') {
+    return value.map((item, index) => (index > 3 && index % 2 === 0 ? item * factor : item));
+  }
+  return value;
+}
+
+const isRoad = (item) => item.type === 'line' && item['source-layer'] === 'roads' && /-road(-edge)?$/.test(item.id);
+for (const item of style.layers) {
+  if (tuning.labelScale !== 1 && item.type === 'symbol') {
+    item.layout['text-size'] = scaled(item.layout['text-size'], tuning.labelScale);
+  }
+  if (tuning.roadScale !== 1 && isRoad(item)) {
+    item.paint['line-width'] = scaled(item.paint['line-width'], tuning.roadScale);
+  }
+}
+
 // Names collide only with each other, so leaving the rest out moves none of them.
 const isLabel = (item) => item.type === 'symbol';
-style.layers = style.layers.filter((item) => isLabel(item) === (part === 'labels'));
+if (part !== 'web') style.layers = style.layers.filter((item) => isLabel(item) === (part === 'labels'));
 
 process.stdout.write(JSON.stringify(style));

@@ -106,7 +106,8 @@ else
 fi
 
 echo "== 4/6 map style"
-for part in base labels; do
+# base and labels are the printed maps; web is the browser's, all in one style.
+for part in base labels web; do
   node make-style.mjs "$LABEL_LANGUAGE" "$part" > "styles/atlas-$part.json"
 done
 
@@ -130,7 +131,8 @@ cat > config.json <<'JSON'
   },
   "styles": {
     "atlas-base": { "style": "atlas-base.json" },
-    "atlas-labels": { "style": "atlas-labels.json" }
+    "atlas-labels": { "style": "atlas-labels.json" },
+    "atlas-web": { "style": "atlas-web.json" }
   },
   "data": {
     "protomaps": { "pmtiles": "protomaps.pmtiles" },
@@ -152,7 +154,7 @@ curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null "http://127
   $DOCKER logs --tail 40 map-render >&2
   exit 1
 }
-for part in base labels; do
+for part in base labels web; do
   curl -fsS -m 120 -o "test-$part.png" \
     "http://127.0.0.1:$PORT/styles/atlas-$part/static/-36.4,-10.3,9/600x800@2x.png" || {
     echo "the server could not draw the $part test image; its log:" >&2
