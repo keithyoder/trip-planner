@@ -50,4 +50,23 @@ class TripDetectorMatchTest < ActiveSupport::TestCase
 
     assert_nil trip.matched_at
   end
+
+  test 'the times of the line\'s vertices are saved with it, in order' do
+    points = logs(0)
+    trip = TripDetector.new.save_trip(trip_hash(points))
+
+    expected = points.map { |log| (log.timestamp.to_r * 1_000_000).to_i }
+    assert_equal expected, trip.point_times
+    assert_equal points.size, trip.coordinates.size
+  end
+
+  test 'a log with no position is not a vertex, so it has no time either' do
+    points = logs(0)
+    points[2].update!(data: { 'ios_activity' => 'walking' })
+
+    trip = TripDetector.new.save_trip(trip_hash(points))
+
+    assert_equal 4, trip.coordinates.size
+    assert_equal 4, trip.point_times.size
+  end
 end

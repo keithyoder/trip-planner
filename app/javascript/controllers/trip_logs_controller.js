@@ -23,7 +23,7 @@ export default class extends Controller {
       const colors = ['#3388ff', '#e07800', '#7b2d8b', '#00aacc', '#e53935']
       tripLogs.forEach((tripLog, i) => {
         const line = this.mapManager.addPolyline(tripLog.coordinates, { color: colors[i % colors.length], weight: 4, opacity: 0.8 })
-        this.attachPointHover(line, tripLog.id)
+        this.attachPointHover(line, tripLog)
         line.bindPopup(this.readoutContent(tripLog.summary.title, tripLog.summary.rows), { className: 'trip-summary-popup' })
       })
 
@@ -54,18 +54,21 @@ export default class extends Controller {
     this.mapManager.fitPolylineBounds()
   }
 
-  // Hovering a trip shows what was recorded at that spot: the time, speed, how we were
-  // moving, and every other reading in the nearest log. The line carries no per-point
-  // data, so the server looks the spot up. Clicking opens the trip's own summary instead.
-  attachPointHover(line, tripLogId) {
-    line.on('mousemove', event => this.queuePointLookup(tripLogId, event.latlng))
+  // Hovering a trip shows what was recorded at that point: the time, speed, how we were
+  // moving, and every other reading in the log. The line carries no per-point data, so
+  // the server is asked. Each vertex of the drawn line is one recorded log, so we say
+  // which vertex the mouse is nearest and the server finds the log; a trip saved before
+  // that was kept is looked up by position instead. Clicking opens the trip's own
+  // summary.
+  attachPointHover(line, tripLog) {
+    line.on('mousemove', event => this.queuePointLookup(tripLog, event.latlng))
     line.on('mouseout popupopen', () => this.hidePoint())
   }
 
   // Waits a moment after the mouse moves, and only asks about where it ended up, so a
   // sweep along the line does not send a request for every pixel.
-  queuePointLookup(tripLogId, latlng) {
-    this.pendingPoint = { tripLogId, latlng }
+  queuePointLookup(tripLog, latlng) {
+    this.pendingPoint = { tripLog, latlng }
     if (this.pointTimer) return
 
     this.pointTimer = setTimeout(() => {
@@ -74,13 +77,17 @@ export default class extends Controller {
     }, 100)
   }
 
-  async fetchPoint({ tripLogId, latlng }) {
+  async fetchPoint({ tripLog, latlng }) {
+    const vertex = tripLog.indexed ? this.nearestVertex(tripLog.coordinates, latlng) : null
+    if (vertex !== null && vertex === this.shownVertex && tripLog.id === this.shownTrip) return
+
     this.lookup?.abort()
     this.lookup = new AbortController()
     const request = ++this.lookupCount
+    const query = vertex === null ? `lat=${latlng.lat}&lon=${latlng.lng}` : `index=${vertex}`
 
     try {
-      const response = await fetch(`/trip_logs/${tripLogId}/point?lat=${latlng.lat}&lon=${latlng.lng}`, {
+      const response = await fetch(`/trip_logs/${tripLog.id}/point?${query}`, {
         headers: { Accept: 'application/json' },
         signal: this.lookup.signal
       })
@@ -88,10 +95,32 @@ export default class extends Controller {
 
       const point = await response.json()
       // The mouse may have moved on or left while this was on its way.
-      if (request === this.lookupCount) this.showPoint(point)
+      if (request !== this.lookupCount) return
+
+      // The dot goes on the line as it is drawn, which may be the matched line.
+      if (vertex !== null) [point.lat, point.lon] = tripLog.coordinates[vertex]
+      this.shownVertex = vertex
+      this.shownTrip = tripLog.id
+      this.showPoint(point)
     } catch (error) {
       if (error.name !== 'AbortError') throw error
     }
+  }
+
+  // The index of the vertex nearest the mouse. Flat distances, longitude scaled by
+  // latitude: plenty for choosing between neighbouring vertices.
+  nearestVertex(coordinates, latlng) {
+    const scale = Math.cos(latlng.lat * Math.PI / 180)
+    let best = 0
+    let bestDistance = Infinity
+    coordinates.forEach(([lat, lon], index) => {
+      const distance = (lat - latlng.lat) ** 2 + ((lon - latlng.lng) * scale) ** 2
+      if (distance < bestDistance) {
+        bestDistance = distance
+        best = index
+      }
+    })
+    return best
   }
 
   showPoint(point) {
@@ -135,6 +164,7 @@ export default class extends Controller {
     this.pointTimer = null
     this.lookup?.abort()
     this.lookupCount = (this.lookupCount || 0) + 1
+    this.shownVertex = null
     this.pointDot?.remove()
     this.pointTooltip?.remove()
   }

@@ -63,4 +63,22 @@ namespace :trip_logs do # rubocop:disable Metrics/BlockLength
 
     abort "#{failures} of #{trips.size} trips could not be matched" if failures.positive?
   end
+
+  desc 'Give a day\'s trips the per-vertex times the detector now saves (default: yesterday)'
+  task :backfill_point_times, %i[date] => :environment do |_t, args|
+    date = args[:date] ? Date.parse(args[:date]) : Time.find_zone(TelemetryLog.current_timezone).today - 1
+    trips = Time.use_zone(TelemetryLog.timezone_on(date)) { TripLog.on_date(date).order(:start_time).to_a }
+    abort "No trips on #{date}" if trips.empty?
+
+    failures = trips.count do |trip|
+      puts "trip #{trip.id}: #{TripLogs::PointTimes.backfill!(trip) ? 'times saved' : 'already had times'}"
+      false
+    rescue TripLogs::PointTimes::Error => e
+      Rails.logger.error("Point times failed for trip log #{trip.id}: #{e.message}")
+      warn "trip #{trip.id}: FAILED - #{e.message}"
+      true
+    end
+
+    abort "#{failures} of #{trips.size} trips could not be given times" if failures.positive?
+  end
 end

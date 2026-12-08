@@ -2,8 +2,13 @@
 
 module Matching
   # Snaps a saved trip's line to the road network and stores the result in
-  # `matched_geom`. The raw `geom` is only read. A trip is matched in chunks, because one
-  # request can only be so long; each chunk starts at the last point of the one before.
+  # `matched_geom`. The raw `geom` is only read.
+  #
+  # The matcher is asked about a thinned copy of the trip (one point per 15 m, in chunks
+  # of 300 because a request can only be so long), and answers with the road-following
+  # route. Every raw point is then put on that route (Matching::Snapper), so the stored
+  # line has exactly the vertices of the raw one, in the same order: vertex i is the
+  # snapped position of the log recorded at point_times[i].
   class TripMatcher
     # Consecutive points closer than this add detail the matcher cannot use (GPS noise
     # is a few metres), only a longer request.
@@ -24,7 +29,9 @@ module Matching
 
     # offset_metres is the figure the limit was applied to; max_offset_metres is the worst point.
     Result = Struct.new(:status, :points_sent, :requests, :offset_metres, :max_offset_metres, keyword_init: true)
+    # line is the snapped [lat, lon] for each raw point, in order.
     Match = Struct.new(:line, :points_sent, :requests, :offset_metres, :max_offset_metres)
+    Piece = Struct.new(:snapped, :judged, :worst)
 
     def initialize(client: ValhallaClient.new)
       @client = client
@@ -44,20 +51,16 @@ module Matching
     end
 
     # The matched line for a trip, without saving it.
-    # @return [Match] line is [lat, lon] pairs
+    # @return [Match]
     def match(trip_log)
-      points = thin(raw_points(trip_log))
+      raw = raw_points(trip_log)
+      sent = thin(raw)
       costing = COSTING.fetch(TripLogs::TripMode.for(trip_log), DEFAULT_COSTING)
-      pieces = chunk(points).map { |piece| match_chunk(piece, costing, trip_log) }
-      build_match(pieces, points.size)
+      pieces = chunk(sent).map { |indexes| match_chunk(raw, indexes, costing, trip_log) }
+      build_match(pieces, raw.size, sent.size)
     end
 
     private
-
-    def build_match(pieces, points_sent)
-      Match.new(join(pieces.map(&:line)), points_sent, pieces.size,
-                pieces.map(&:judged).max, pieces.map(&:worst).max)
-    end
 
     def raw_points(trip_log)
       points = trip_log.coordinates.map(&:reverse) # GeoJSON is [lon, lat]
@@ -66,40 +69,55 @@ module Matching
       points
     end
 
-    # Each chunk's route ends where the next starts, so the point they share is kept once.
-    def join(lines)
-      lines.flatten(1).chunk_while { |a, b| a == b }.map(&:first)
+    # Matches the stretch of the trip between two sent points and snaps every raw point
+    # in it onto the route.
+    def match_chunk(raw, indexes, costing, trip_log)
+      route = @client.trace_route(indexes.map { |i| raw[i] }, costing: costing)
+      stretch = raw[indexes.first..indexes.last]
+      snapped = Snapper.new(route).snap(stretch)
+      offsets = stretch.zip(snapped).map { |point, spot| Geometry.metres(point, spot) }.sort
+      Piece.new(snapped, check(offsets, costing, trip_log), offsets.last)
     end
 
-    Piece = Struct.new(:line, :judged, :worst)
-
-    def match_chunk(piece, costing, trip_log)
-      line = @client.trace_route(piece, costing: costing)
-      offsets = piece.map { |point| Geometry.distance_to_line(point, line) }.sort
-      judged = LENIENT_COSTINGS.include?(costing) ? percentile(offsets, OFFSET_PERCENTILE) : offsets.last
-      if judged > MAX_OFFSET_METRES
-        raise Error, "Match for trip log #{trip_log.id} is #{judged.round(1)} m from the track " \
-                     "(limit #{MAX_OFFSET_METRES} m, #{costing}); keeping the raw line"
-      end
-
-      Piece.new(line, judged, offsets.last)
+    # The offset the limit is applied to; refuses the match if it is over.
+    def check(sorted_offsets, costing, trip_log)
+      judged = judged_offset(sorted_offsets, costing)
+      refuse(trip_log, judged, costing) if judged > MAX_OFFSET_METRES
+      judged
     end
 
-    # @param sorted [Array<Float>] ascending
-    def percentile(sorted, fraction)
-      sorted[((sorted.size - 1) * fraction).round]
+    def judged_offset(sorted_offsets, costing)
+      return sorted_offsets.last unless LENIENT_COSTINGS.include?(costing)
+
+      sorted_offsets[((sorted_offsets.size - 1) * OFFSET_PERCENTILE).round]
     end
 
+    def refuse(trip_log, offset, costing)
+      raise Error, "Match for trip log #{trip_log.id} is #{offset.round(1)} m from the track " \
+                   "(limit #{MAX_OFFSET_METRES} m, #{costing}); keeping the raw line"
+    end
+
+    # A stretch after the first begins at the point the one before ended on, which that
+    # one has already snapped, so its first point is dropped.
+    def build_match(pieces, raw_count, sent_count)
+      line = pieces.each_with_index.flat_map { |piece, i| i.zero? ? piece.snapped : piece.snapped.drop(1) }
+      raise Error, "Snapped #{line.size} points for a line of #{raw_count}" unless line.size == raw_count
+
+      Match.new(line, sent_count, pieces.size, pieces.map(&:judged).max, pieces.map(&:worst).max)
+    end
+
+    # The indexes of the points worth sending: the first, then each one at least
+    # THIN_METRES from the last one kept, and the last.
     def thin(points)
-      kept = [points.first]
-      points.each { |point| kept << point if Geometry.metres(kept.last, point) >= THIN_METRES }
-      kept << points.last unless kept.last == points.last
+      kept = [0]
+      points.each_index { |i| kept << i if Geometry.metres(points[kept.last], points[i]) >= THIN_METRES }
+      kept << (points.size - 1) unless kept.last == points.size - 1
       kept
     end
 
-    def chunk(points)
-      starts = (0...(points.size - 1)).step(CHUNK_POINTS - 1)
-      starts.map { |start| points[start, CHUNK_POINTS] }
+    # Runs of at most CHUNK_POINTS indexes, each starting at the last index of the one before.
+    def chunk(indexes)
+      (0...(indexes.size - 1)).step(CHUNK_POINTS - 1).map { |start| indexes[start, CHUNK_POINTS] }
     end
   end
 end

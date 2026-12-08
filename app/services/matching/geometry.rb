@@ -13,6 +13,20 @@ module Matching
       Math.hypot(east, north)
     end
 
+    # How far along the segment from-to a point projects, as a fraction from 0 (at from)
+    # to 1 (at to); a point beyond an end counts as that end.
+    def self.fraction_on_segment(point, from, to)
+      scale = Math.cos(point[0] * Math::PI / 180)
+      start = offset(from, point, scale)
+      direction = offset(to, point, scale).zip(start).map { |end_value, start_value| end_value - start_value }
+      fraction_along(start, direction)
+    end
+
+    # The point a fraction of the way from one [lat, lon] to another.
+    def self.interpolate(from, to, fraction)
+      [from[0] + ((to[0] - from[0]) * fraction), from[1] + ((to[1] - from[1]) * fraction)]
+    end
+
     # @param point [Array(Float, Float)] [lat, lon]
     # @param line [Array<Array(Float, Float)>] at least two [lat, lon] points
     # @return [Float] metres from the point to the nearest spot on the line

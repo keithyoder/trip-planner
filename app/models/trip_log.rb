@@ -46,7 +46,7 @@ class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   }
 
   before_save :set_default_name, if: -> { name.blank? }
-  after_save { @distance = nil } # a new match changes the length
+  after_save { @distance = @matched_coordinates = nil } # a new match changes both
 
   # Calculated from timestamps
   def duration
@@ -168,6 +168,35 @@ class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   # Get coordinates as array [[lon, lat], [lon, lat], ...]
   def coordinates
     geom_geojson&.dig('coordinates') || []
+  end
+
+  # The matched line's coordinates, [[lon, lat], ...], one for each vertex of the raw
+  # line and in the same order (see Matching::TripMatcher); empty if not matched.
+  def matched_coordinates
+    return [] unless matched_geom
+
+    @matched_coordinates ||= JSON.parse(self.class.connection.select_value(
+                                          "SELECT ST_AsGeoJSON(matched_geom) FROM trip_logs WHERE id = #{id}"
+                                        )).fetch('coordinates')
+  end
+
+  # What the map draws: the matched line when there is one, otherwise the raw one. Both
+  # have a vertex per recorded point, so a vertex index means the same on either.
+  def display_coordinates
+    matched_geom ? matched_coordinates : coordinates
+  end
+
+  # When each vertex of the line was recorded, in whole microseconds since the epoch.
+  # Nil for trips saved before this was kept (see TripLogs::PointTimes).
+  def point_times
+    data['point_times']
+  end
+
+  # @param index [Integer] a vertex of the line
+  # @return [Time, nil] when it was recorded
+  def time_at(index)
+    microseconds = point_times&.at(index)
+    Time.at(microseconds / 1_000_000, microseconds % 1_000_000, :usec).utc if microseconds
   end
 
   # Export as GeoJSON Feature
