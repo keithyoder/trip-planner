@@ -13,6 +13,15 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   }.freeze
   DEFAULT_THRESHOLDS = MODE_THRESHOLDS['automotive'].freeze
 
+  # The "is it moving" limits are tuned for a car: 1 m/s, and at least 10 m between
+  # fixes. Walking is slower than that (the phone reports 0.2 to 0.9 m/s), and the
+  # phone only sends a fix every ~5 m, so both limits threw away real walking:
+  # HealthKit counted 80 to 170 m of steps in stretches the detector skipped. Only
+  # logs the phone labels "walking" get the lower limits, so Pi and driving logs
+  # behave exactly as before.
+  WALKING_MIN_SPEED = 0.3 # m/s
+  WALKING_MIN_STEP = 3 # metres between fixes
+
   attr_reader :current_trip
 
   EARTH_RADIUS_METERS = 6_371_000
@@ -142,12 +151,13 @@ class TripDetector # rubocop:disable Metrics/ClassLength
       end
 
       # Determine if vehicle is moving
-      is_moving = speed >= min_speed
+      min_log_speed, min_step = movement_limits(log, min_speed, max_stationary_distance)
+      is_moving = speed >= min_log_speed
 
       # Additional validation: check if actually moved significantly
       if is_moving && last_log
         time_delta = last_log_time ? (timestamp - last_log_time) : 1
-        is_moving = false if distance_moved < max_stationary_distance && time_delta > 5
+        is_moving = false if distance_moved < min_step && time_delta > 5
       end
 
       if is_moving
@@ -315,6 +325,15 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   def any_within?(sorted_times, time, window)
     index = sorted_times.bsearch_index { |t| t >= time - window }
     !index.nil? && sorted_times[index] <= time + window
+  end
+
+  # @return [Array(Numeric, Numeric)] the speed (m/s) and the distance between fixes
+  #   (m) a log needs to count as moving. Walking only ever lowers the limits, so a
+  #   caller asking for even lower ones still gets them.
+  def movement_limits(log, min_speed, max_stationary_distance)
+    return [min_speed, max_stationary_distance] unless log.data['ios_activity'] == 'walking'
+
+    [[min_speed, WALKING_MIN_SPEED].min, [max_stationary_distance, WALKING_MIN_STEP].min]
   end
 
   def trip_log_attributes(trip_hash)
