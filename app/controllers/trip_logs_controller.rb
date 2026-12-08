@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 class TripLogsController < ApplicationController
+  # A day is a calendar day where we were, not in UTC: an evening drive in Recife
+  # (UTC-3) is still that day even though it is already tomorrow in UTC. Running the
+  # action in that zone makes Time.zone.today and the on_date scopes follow it.
+  around_action :use_day_timezone, only: :index
+
   def index
     @date = params[:date].present? ? Date.parse(params[:date]) : Time.zone.today
     @trip_logs = TripLog.on_date(@date).order(:start_time).to_a
@@ -33,5 +38,12 @@ class TripLogsController < ApplicationController
       type: 'FeatureCollection',
       features: @trip_logs.map(&:to_geojson)
     }
+  end
+
+  private
+
+  def use_day_timezone(&)
+    zone = params[:date].present? ? TelemetryLog.timezone_on(Date.parse(params[:date])) : TelemetryLog.current_timezone
+    Time.use_zone(zone, &)
   end
 end

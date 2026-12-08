@@ -278,6 +278,7 @@ class TripDetector
         max_speed: trip_hash[:max_speed_ms],
         avg_speed: trip_hash[:avg_speed_ms],
         geom: linestring_wkt,
+        trip_id: Trip.current&.id,
         data: {
           trip_id: trip_hash[:trip_id]
         },

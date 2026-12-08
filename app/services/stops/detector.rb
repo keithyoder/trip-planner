@@ -44,9 +44,12 @@ module Stops
 
     attr_reader :trip
 
+    # `date` is a calendar day where we were, not in UTC: an evening drive in Recife
+    # (UTC-3) is that day even though it is already tomorrow in UTC. on_date reads
+    # Time.zone, so build and load the scope inside that day's zone.
     def scoped_trip_logs(date)
       scope = trip ? TripLog.where(trip_id: trip.id) : TripLog.where(trip_id: nil)
-      scope.on_date(date).order(:start_time).to_a
+      Time.use_zone(TelemetryLog.timezone_on(date)) { scope.on_date(date).order(:start_time).to_a }
     end
 
     def find_or_create_stop(prev_log, next_log)

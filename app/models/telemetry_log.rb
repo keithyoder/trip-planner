@@ -355,4 +355,34 @@ class TelemetryLog < ApplicationRecord
       ).where.not(timezone: nil).order(level: :desc).pluck(:timezone).first || Rails.application.config.time_zone
     end
   end
+
+  # The zone we were in at `time`, from the GPS log nearest to it on either side.
+  # Days are bucketed by this, not by UTC: an evening in Recife (UTC-3) belongs to
+  # that calendar day even though it is already tomorrow in UTC. Looked up per time
+  # rather than using the current zone, so a past day stays right after we have
+  # crossed into another zone. Past answers never change, so they are cached.
+  def self.timezone_at(time)
+    return current_timezone if time > 1.hour.ago
+
+    Rails.cache.fetch("telemetry_log/timezone_at/#{time.to_i / 3600}", expires_in: 1.day) do
+      log = nearest_gps_log(time)
+      location = log&.coordinates
+      next Rails.application.config.time_zone unless location
+
+      Boundary.timezone_at(location[:longitude], location[:latitude]) || Rails.application.config.time_zone
+    end
+  end
+
+  # The zone for a calendar day, taken at its UTC noon: zones here differ by a few
+  # hours at most, so wherever we were around midday decides the day.
+  def self.timezone_on(date)
+    timezone_at(Time.utc(date.year, date.month, date.day, 12))
+  end
+
+  def self.nearest_gps_log(time)
+    before = with_gps.where(timestamp: ..time).order(timestamp: :desc).first
+    after = with_gps.where('timestamp > ?', time).order(:timestamp).first
+    [before, after].compact.min_by { |log| (log.timestamp - time).abs }
+  end
+  private_class_method :nearest_gps_log
 end

@@ -7,13 +7,18 @@ class StopsController < ApplicationController
 
   def update
     if @stop.update(stop_params)
-      redirect_to trip_logs_path(date: @stop.start_time.to_date), notice: t('stops.update.success')
+      redirect_to trip_logs_path(date: local_date(@stop.start_time)), notice: t('stops.update.success')
     else
       render :edit, status: :unprocessable_entity
     end
   end
 
   private
+
+  # The calendar day the stop happened on where we were, matching the trip log page.
+  def local_date(time)
+    time.in_time_zone(TelemetryLog.timezone_at(time)).to_date
+  end
 
   def set_stop
     @stop = Stop.find(params[:id])
