@@ -45,14 +45,27 @@ module TripLogs
       { label: I18n.t("trip_logs.point.#{key}", locale: locale), value: value } unless value.nil?
     end
 
-    # The phone says how it is moving. A log with no device is the Pi, which sits in the car.
+    # The phone says how it is moving, and a log with no device is the Pi, which sits in
+    # the car. The phone says "automotive" in a taxi and in our own car alike, so it is
+    # only our car when the Pi was moving at the same time (as on the dashboard).
     def mode_row
+      key = mode_key
+      row(:mode, I18n.t("trip_logs.point.activities.#{key}", locale: locale, default: key)) if key
+    end
+
+    def mode_key
       activity = data['ios_activity']
-      if activity.present?
-        row(:mode, I18n.t("trip_logs.point.activities.#{activity}", locale: locale, default: activity))
-      elsif !log.from_phone?
-        row(:mode, I18n.t('trip_logs.point.vehicle', locale: locale))
-      end
+      return ('driving' unless log.from_phone?) if activity.blank?
+      return activity unless Dashboard::Situation::VEHICLE_MODES.include?(activity)
+
+      Dashboard::Situation.for(log, moving_car_log) == :driving ? 'driving' : 'taxi'
+    end
+
+    # A Pi log within a minute of this one that shows the car moving, if there is one.
+    def moving_car_log
+      window = Dashboard::Situation::SAME_TIME_WINDOW
+      TelemetryLog.from_pi.between(log.timestamp - window, log.timestamp + window)
+                  .field_greater_than('gps_speed', Dashboard::Situation::CAR_MOVING_MPS).first
     end
 
     def speed_row

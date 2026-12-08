@@ -29,12 +29,14 @@ class TripLogsController < ApplicationController
     end
   end
 
-  # What we recorded at one spot on a trip, for the hover on the map: the log nearest
-  # to ?lat=&lon=. The map only has the line, so it asks where the line was touched.
+  # What we recorded at one point of a trip, for the hover on the map. The map says
+  # which vertex of the line it is over (?index=), and the trip knows when that vertex was
+  # recorded, so this finds the exact log. A trip saved before times were kept (see
+  # TripLogs::PointTimes) has none, and is looked up by position instead (?lat=&lon=).
   def point
     trip_log = TripLog.find(params[:id])
-    log = TelemetryLog.nearest_to(coordinate(:lat), coordinate(:lon), within: trip_log.start_time..trip_log.end_time)
-    raise ActiveRecord::RecordNotFound, "No telemetry log within trip log #{trip_log.id}" unless log
+    log = params[:index] ? log_at_vertex(trip_log) : log_near(trip_log)
+    raise ActiveRecord::RecordNotFound, "No telemetry log found for trip log #{trip_log.id}" unless log
 
     render json: TripLogs::PointPresenter.new(log, zone: TelemetryLog.timezone_at(log.timestamp)).as_json
   end
@@ -49,6 +51,21 @@ class TripLogsController < ApplicationController
   end
 
   private
+
+  def log_at_vertex(trip_log)
+    time = trip_log.time_at(whole_number(:index))
+    TelemetryLog.with_gps.find_by(timestamp: time) if time
+  end
+
+  def log_near(trip_log)
+    TelemetryLog.nearest_to(coordinate(:lat), coordinate(:lon), within: trip_log.start_time..trip_log.end_time)
+  end
+
+  def whole_number(name)
+    Integer(params.require(name))
+  rescue ArgumentError
+    raise ActionController::BadRequest, "#{name} must be a whole number"
+  end
 
   def coordinate(name)
     Float(params.require(name))

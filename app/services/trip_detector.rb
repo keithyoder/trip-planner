@@ -277,7 +277,11 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   end
 
   def save_trip(trip_hash)
-    TripLog.upsert(trip_log_attributes(trip_hash), unique_by: :start_time) # start_time is the unique key
+    attributes = trip_log_attributes(trip_hash)
+    # A re-run keeps a trip's road match only while its raw line is the same one the
+    # match was made from; a changed line makes the stored match wrong.
+    attributes.merge!(matched_geom: nil, matched_at: nil) if line_changed?(attributes)
+    TripLog.upsert(attributes, unique_by: :start_time) # start_time is the unique key
 
     # Return the trip log
     TripLog.find_by(start_time: trip_hash[:start_time])
@@ -331,24 +335,42 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     [[min_speed, WALKING_MIN_SPEED].min, [max_stationary_distance, WALKING_MIN_STEP].min]
   end
 
+  # Whether a saved trip with this start time has a different line from the one about
+  # to replace it. Compared exactly, vertex by vertex, in the database. A new trip has
+  # nothing to keep or lose.
+  def line_changed?(attributes)
+    existing = TripLog.find_by(start_time: attributes[:start_time])
+    return false unless existing
+
+    !TripLog.where(id: existing.id)
+            .exists?(['ST_OrderingEquals(geom::geometry, ST_GeomFromEWKT(?))', attributes[:geom]])
+  end
+
   def trip_log_attributes(trip_hash)
     now = Time.current
+    positioned = with_position(trip_hash[:points])
     {
       start_time: trip_hash[:start_time], end_time: trip_hash[:end_time],
       max_speed: trip_hash[:max_speed_ms], avg_speed: trip_hash[:avg_speed_ms],
-      geom: linestring_for(trip_hash[:points]), trip_id: Trip.current&.id,
-      data: { trip_id: trip_hash[:trip_id] }, created_at: now, updated_at: now
+      geom: linestring_for(positioned), trip_id: Trip.current&.id,
+      data: { trip_id: trip_hash[:trip_id], point_times: positioned.map { |log| microseconds(log.timestamp) } },
+      created_at: now, updated_at: now
     }
   end
 
-  def linestring_for(points)
-    coordinates = points.filter_map do |log|
-      lon = log.data['gps_longitude']&.to_f
-      lat = log.data['gps_latitude']&.to_f
-      [lon, lat] if lon && lat
-    end
+  # The logs that become vertices of the line. The line and the list of times are both
+  # built from this, so vertex i of the line is the log at point_times[i].
+  def with_position(points)
+    points.select { |log| log.data['gps_longitude'] && log.data['gps_latitude'] }
+  end
 
-    TripLog.build_linestring(coordinates)
+  # Whole microseconds since the epoch, exact where a float number of seconds is not.
+  def microseconds(time)
+    (time.to_r * 1_000_000).to_i
+  end
+
+  def linestring_for(positioned)
+    TripLog.build_linestring(positioned.map { |log| [log.data['gps_longitude'].to_f, log.data['gps_latitude'].to_f] })
   end
 
   def to_radians(degrees)

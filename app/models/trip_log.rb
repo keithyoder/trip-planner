@@ -11,11 +11,15 @@
 #  max_speed  :decimal(8, 3)
 #  avg_speed  :decimal(8, 3)
 #  geom       :geography        geometry, 4326
+#  matched_geom :geography      line_string, 4326
+#  matched_at :datetime
 #  data       :jsonb            not null
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
 #
-class TripLog < ApplicationRecord
+# The model is long for historical reasons: it carries the geometry-derived values and
+# the GeoJSON export that the trip log pages read. Splitting it is a separate change.
+class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   # has_many :telemetry_logs, dependent: :nullify
   belongs_to :trip, optional: true
 
@@ -30,6 +34,7 @@ class TripLog < ApplicationRecord
   scope :on_date, ->(date) { where('start_time >= ? AND start_time < ?', date.beginning_of_day, date.end_of_day) }
   scope :between, ->(start_date, end_date) { where(start_time: start_date..end_date) }
   scope :unmatched, -> { where(trip_id: nil) }
+  scope :needing_road_match, -> { where(matched_at: nil) }
 
   # Spatial queries
   scope :near, lambda { |lat, lon, distance_meters|
@@ -41,6 +46,7 @@ class TripLog < ApplicationRecord
   }
 
   before_save :set_default_name, if: -> { name.blank? }
+  after_save { @distance = @matched_coordinates = nil } # a new match changes both
 
   # Calculated from timestamps
   def duration
@@ -55,12 +61,18 @@ class TripLog < ApplicationRecord
     (duration / 3600.0).round(2)
   end
 
-  # Calculate distance from geometry (always accurate)
+  # The line distances are measured along: the road-matched one when there is one,
+  # otherwise the raw GPS line. A raw phone track zigzags around the street we really
+  # walked (up to 8% longer), so the matched line is the better length. As SQL, for
+  # sums over many trips.
+  MEASURED_LINE_SQL = 'COALESCE(matched_geom, geom)::geography'
+
+  # Distance along the trip, from its geometry (the matched line if it has one)
   def distance
     return 0 unless geom
 
     @distance ||= Units::Distance.new(self.class.connection.select_value(
-      "SELECT ST_Length(geom::geography) FROM trip_logs WHERE id = #{id}"
+      "SELECT ST_Length(#{MEASURED_LINE_SQL}) FROM trip_logs WHERE id = #{id}"
     )&.to_f || 0)
   end
 
@@ -158,8 +170,37 @@ class TripLog < ApplicationRecord
     geom_geojson&.dig('coordinates') || []
   end
 
+  # The matched line's coordinates, [[lon, lat], ...], one for each vertex of the raw
+  # line and in the same order (see Matching::TripMatcher); empty if not matched.
+  def matched_coordinates
+    return [] unless matched_geom
+
+    @matched_coordinates ||= JSON.parse(self.class.connection.select_value(
+                                          "SELECT ST_AsGeoJSON(matched_geom) FROM trip_logs WHERE id = #{id}"
+                                        )).fetch('coordinates')
+  end
+
+  # What the map draws: the matched line when there is one, otherwise the raw one. Both
+  # have a vertex per recorded point, so a vertex index means the same on either.
+  def display_coordinates
+    matched_geom ? matched_coordinates : coordinates
+  end
+
+  # When each vertex of the line was recorded, in whole microseconds since the epoch.
+  # Nil for trips saved before this was kept (see TripLogs::PointTimes).
+  def point_times
+    data['point_times']
+  end
+
+  # @param index [Integer] a vertex of the line
+  # @return [Time, nil] when it was recorded
+  def time_at(index)
+    microseconds = point_times&.at(index)
+    Time.at(microseconds / 1_000_000, microseconds % 1_000_000, :usec).utc if microseconds
+  end
+
   # Export as GeoJSON Feature
-  def to_geojson
+  def to_geojson # rubocop:disable Metrics/MethodLength
     {
       type: 'Feature',
       geometry: geom_geojson,

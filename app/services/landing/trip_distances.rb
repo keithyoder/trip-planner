@@ -44,7 +44,7 @@ module Landing
 
     def driven_meters
       from = Time.find_zone!(TripPhase::ZONE).local(@trip.start_on.year, @trip.start_on.month, @trip.start_on.day)
-      TripLog.where(start_time: from..).sum(Arel.sql('ST_Length(geom::geography)')).to_f
+      TripLog.where(start_time: from..).sum(Arel.sql("ST_Length(#{TripLog::MEASURED_LINE_SQL})")).to_f
     end
   end
 end

@@ -636,10 +636,9 @@ es:
       humidity: "Humedad"
       pressure: "Presión"
       satellites: "Satélites"
-      vehicle: "Auto (Pi)"
       activities:
-        automotive: "Conduciendo"
         driving: "Conduciendo"
+        taxi: "Taxi"
         walking: "Caminando"
         running: "Corriendo"
         cycling: "En bicicleta"

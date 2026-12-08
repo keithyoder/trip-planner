@@ -6,10 +6,6 @@ module TripLogs
   class TripSummaryPresenter
     include LocalizedUnits
 
-    # How the phone says we were moving, from most to least informative. "unknown" and
-    # "stationary" say nothing about the trip, so they never name its mode.
-    MOVING_ACTIVITIES = %w[automotive driving walking running cycling].freeze
-
     # @param zone [String, ActiveSupport::TimeZone] the zone to show times in, normally
     #   the one the day was looked up in
     def initialize(trip_log, zone: Time.zone, locale: I18n.locale)
@@ -64,23 +60,9 @@ module TripLogs
       localized(Units::Speed.new(metres_per_second.to_f), 1).to_s(units: true) if metres_per_second
     end
 
-    # The activity the phone reported most while the trip ran. A trip with no phone
-    # activity at all was recorded by the Pi, which sits in the car.
     def mode
-      activity = phone_activity
-      return I18n.t("trip_logs.point.activities.#{activity}", locale: locale) if activity
-      return unless logs_during.from_pi.exists?
-
-      I18n.t('trip_logs.point.vehicle', locale: locale)
-    end
-
-    def phone_activity
-      logs_during.where("data->>'ios_activity' IN (?)", MOVING_ACTIVITIES)
-                 .group("data->>'ios_activity'").count.max_by { |_, count| count }&.first
-    end
-
-    def logs_during
-      TelemetryLog.between(trip_log.start_time, trip_log.end_time)
+      key = TripMode.for(trip_log)
+      I18n.t("trip_logs.point.activities.#{key}", locale: locale) if key
     end
   end
 end
