@@ -168,6 +168,14 @@ class TripDetector # rubocop:disable Metrics/ClassLength
       end
 
       if is_moving
+        # A phone that loses its fix indoors logs a few stationary fixes and then nothing,
+        # so neither limit above ever sees a stop longer than max_stop_duration: the last
+        # stationary fix is early and the silence is shorter than the limit. The stop is
+        # only known to be long when movement resumes, so it is measured here too.
+        if current_trip && stopped_since && timestamp - stopped_since > max_stop_duration
+          next_trip_id += 1 if record_finalized_trip(new_trips, next_trip_id)
+          @current_trip = nil
+        end
         stopped_since = nil
 
         if current_trip.nil?
