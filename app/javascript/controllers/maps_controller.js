@@ -17,7 +17,8 @@ export default class extends Controller {
 
     this.mapManager = new MapManager(this.containerTarget, {
       center: [lat, lon],
-      zoom: 14
+      zoom: 14,
+      localTileUrl: this.containerTarget.dataset.tileUrl || null
     });
 
     // Add waypoint marker if we have waypoint data

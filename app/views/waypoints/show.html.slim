@@ -24,6 +24,7 @@
           div[data-controller="maps"]
             #mycontainer[
               data-maps-target="container" 
+              data-tile-url=ENV['WEB_TILES_URL'].presence
               class="w-100"
               style="min-height: 500px; height: 60vh;" 
               data-lon="#{@waypoint.lonlat.x}" 
