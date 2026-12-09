@@ -3,7 +3,7 @@ meta name="distance-unit" content=I18n.t('units.distance')
 meta name="app-locale" content=I18n.locale
 #dashboard-container style="height: 100dvh; width: 100vw; position: relative; overflow: hidden;"
   / Map takes full screen - marked as permanent so Turbo doesn't touch it
-  #map style="height: 100%; width: 100%;" data-turbo-permanent="true"
+  #map style="height: 100%; width: 100%;" data-turbo-permanent="true" data-tile-url=ENV['WEB_TILES_URL'].presence
   
   / Top left header overlay
   
@@ -56,13 +56,8 @@ javascript:
         position: 'bottomright'
       }).addTo(window.dashboardMap);
       
-      L.tileLayer(
-        'https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}.png?api_key=50e54c7f-f220-44f9-875c-a0ce16bc63b5',
-        {
-          maxZoom: 19,
-          attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        }
-      ).addTo(window.dashboardMap);
+      // Our own tiles, falling back to OpenStreetMap (utils/tile_layer.js)
+      window.addTileLayer(window.dashboardMap, { localTileUrl: mapElement.dataset.tileUrl || null });
       
       // Trip routes layer
       window.tripRoutesLayer = L.layerGroup().addTo(window.dashboardMap);
