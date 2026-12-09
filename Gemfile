@@ -5,7 +5,14 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
 ruby '3.4.13'
 
+gem 'actioncable', '~> 8.1.4', '>= 8.1.4.1'
+gem 'actionpack', '~> 8.1.4', '>= 8.1.4.1'
+gem 'actionview', '~> 8.1.4', '>= 8.1.4.1'
+gem 'activejob', '~> 8.1.4', '>= 8.1.4.1'
+gem 'activemodel', '~> 8.1.4', '>= 8.1.4.1'
+gem 'activerecord', '~> 8.1.4', '>= 8.1.4.1'
 gem 'activerecord-postgis-adapter'
+gem 'activesupport', '~> 8.1.4', '>= 8.1.4.1'
 gem 'bcrypt_pbkdf', '>= 1.0', '< 2.0'
 gem 'bunny'
 gem 'capistrano'
@@ -31,8 +38,8 @@ gem 'omniauth-rails_csrf_protection'
 gem 'pg'
 gem 'prawn'
 gem 'puma'
-gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 gem 'rails-i18n'
+gem 'railties', '~> 8.1.4', '>= 8.1.4.1'
 gem 'redcarpet'
 # Held below 6: redis 6 is only tested against Redis 7.2 and newer, and the
 # server runs 7.0.
