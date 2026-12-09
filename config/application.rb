@@ -2,7 +2,19 @@
 
 require_relative 'boot'
 
-require 'rails/all'
+require 'rails'
+# What `rails/all` would load, minus Active Storage, Action Text, Action Mailbox and
+# Action Mailer: nothing here uses them (no attachments, rich text or mail, and no
+# tables for them). Action Mailbox needs Active Storage, so it goes with it. The
+# Gemfile lists the matching gems one by one, so the unused ones are not installed.
+%w[
+  active_record/railtie
+  action_controller/railtie
+  action_view/railtie
+  active_job/railtie
+  action_cable/engine
+  rails/test_unit/railtie
+].each { |railtie| require railtie }
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
