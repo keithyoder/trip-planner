@@ -49,7 +49,7 @@ main.main.wrap
         .panel-head
           h2#map-h = t('follow.route_planned')
         .map-wrap
-          div.daymap-leaflet data-controller="follow-map" data-follow-map-line-value=@day.line.to_json data-follow-map-stops-value=@day.stops.to_json role="img" aria-label=t('follow.map_aria')
+          div.daymap-leaflet data-controller="follow-map" data-tile-url=ENV['WEB_TILES_URL'].presence data-follow-map-line-value=@day.line.to_json data-follow-map-stops-value=@day.stops.to_json role="img" aria-label=t('follow.map_aria')
         .legend
           span
             svg viewBox="0 0 28 8" aria-hidden="true"

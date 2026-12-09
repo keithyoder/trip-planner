@@ -13,7 +13,9 @@ export default class extends Controller {
   }
 
   connect() {
-    this.mapManager = new MapManager('map');
+    this.mapManager = new MapManager('map', {
+      localTileUrl: document.getElementById('map').dataset.tileUrl || null
+    });
     this.markers = {};
     
     this.initializeMap();

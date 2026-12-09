@@ -25,7 +25,8 @@ export default class extends Controller {
         
     this.mapManager = new MapManager(this.containerTarget, {
       center: [lat, lon],
-      zoom: 17
+      zoom: 17,
+      localTileUrl: this.containerTarget.dataset.tileUrl || null
     });
 
     // Prefer surface-coded polylines; fall back to a plain blue polyline

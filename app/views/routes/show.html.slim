@@ -69,6 +69,7 @@
             - if @route.geom
               #routescontainer.w-100[
                 data-routes-target="container"
+                data-tile-url=ENV['WEB_TILES_URL'].presence
                 style="min-height: 500px; height: 60vh;"
                 data-lon="-34.5"
                 data-lat="-8.5"

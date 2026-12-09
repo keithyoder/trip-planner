@@ -70,6 +70,7 @@
       ]
         #waypointsmap.w-100[
           data-maps-target="container" 
+          data-tile-url=ENV['WEB_TILES_URL'].presence
           style="height: 400px;" 
           data-lon="#{@waypoints.first&.lonlat&.x || 0}" 
           data-lat="#{@waypoints.first&.lonlat&.y || 0}"
