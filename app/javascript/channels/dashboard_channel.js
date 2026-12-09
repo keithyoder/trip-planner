@@ -1,4 +1,5 @@
 import consumer from "./consumer"
+import { addTileLayer } from "../utils/tile_layer"
 
 const DISTANCE_UNIT = document.querySelector('meta[name="distance-unit"]')?.content || 'km'
 
@@ -442,11 +443,8 @@ function initializeDashboard() {
           position: 'bottomright'
         }).addTo(window.dashboardMap)
 
-        // Add tile layer
-        L.tileLayer('https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}.png?api_key=50e54c7f-f220-44f9-875c-a0ce16bc63b5', {
-          attribution: '© OpenStreetMap contributors',
-          maxZoom: 19
-        }).addTo(window.dashboardMap)
+        // Our own tiles, falling back to OpenStreetMap (see utils/tile_layer.js)
+        addTileLayer(window.dashboardMap, { localTileUrl: mapElement.dataset.tileUrl || null })
 
         // Initialize trip points array
         if (!window.currentTripPoints) {

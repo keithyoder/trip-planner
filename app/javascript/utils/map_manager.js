@@ -1,6 +1,7 @@
 // MapManager - A reusable class for managing Leaflet maps
 import L from "leaflet"
 import { WaypointIcons } from "./waypoint_icons";
+import { addTileLayer, OSM_TILE_URL, OSM_ATTRIBUTION } from "./tile_layer";
 
 // Surface category colours — used for colour-coded route polylines.
 // Must stay in sync with Routes::SurfaceProfile::SURFACE_CATEGORIES in surface_profile.rb.
@@ -72,12 +73,8 @@ export class MapManager {
             center: [0, 0],
             zoom: 14,
             maxZoom: 19,
-            // tileLayerUrl: 'https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}.png?api_key=50e54c7f-f220-44f9-875c-a0ce16bc63b5',
-            // attribution: '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a>, &copy; <a href="http://openstreetmap.org">OpenStreetMap</a> contributors'
-            tileLayerUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            // tileLayerUrl: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-            // attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+            tileLayerUrl: OSM_TILE_URL,
+            attribution: OSM_ATTRIBUTION
         };
 
         // Merge options with defaults
@@ -115,36 +112,10 @@ export class MapManager {
         return this;
     }
 
-    // Our own tile server when `localTileUrl` is given, with OpenStreetMap as the
-    // fallback. The local server is only reachable while the production app is up and
-    // its map data covers just the route corridor, so outside it (or if it is down) the
-    // tiles error out and, after a few failures, we swap to OSM instead of leaving grey.
+    // Our own tile server when `localTileUrl` is given, with OpenStreetMap as the fallback
+    // (see utils/tile_layer.js).
     addTileLayer() {
-        const osm = () => L.tileLayer(this.config.tileLayerUrl, {
-            maxZoom: this.config.maxZoom,
-            attribution: this.config.attribution
-        });
-
-        if (!this.config.localTileUrl) {
-            osm().addTo(this.map);
-            return;
-        }
-
-        const local = L.tileLayer(this.config.localTileUrl, {
-            maxZoom: this.config.maxZoom,
-            attribution: this.config.attribution
-        }).addTo(this.map);
-
-        const MAX_TILE_ERRORS = 3;
-        let errors = 0;
-        local.on('tileerror', () => {
-            errors += 1;
-            if (errors < MAX_TILE_ERRORS) return;
-            console.warn('Local tile server failing, falling back to OpenStreetMap');
-            local.off('tileerror');
-            this.map.removeLayer(local);
-            osm().addTo(this.map);
-        });
+        addTileLayer(this.map, this.config);
     }
 
     // Set the map view to specific coordinates
