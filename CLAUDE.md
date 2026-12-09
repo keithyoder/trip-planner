@@ -36,7 +36,7 @@ bin/rails 'coverage:fetch_brazil[trip_id,layer,boundary]'   # also fetch (AR/UY)
 
 - **OpenRouteService** at `api.heigit.org/openrouteservice/v2`. It moved off `api.openrouteservice.org` in Aug 2026, so don't reintroduce the old host. Elevation (transit legs only): `/openelevationservice/v0/line`
 - **Google Maps Directions** for transit legs (`ENV['GOOGLE_MAPS_API_KEY']`)
-- **Stadia Maps** (`osm_bright`) for web tiles. Print/PDF maps use our own map server when `MAP_SERVER_URL` is set, otherwise Stadia tiles (see Printed maps)
+- **Stadia Maps** (`osm_bright`) only for Print/PDF maps when `MAP_SERVER_URL` is not set (`STADIA_MAPS_API_KEY`); every browser map uses our own tiles (see Printed maps)
 - Overpass API (POIs; always through `Overpass::Client`), osm-boundaries.com, Open Topo Data, Open-Meteo (weather), Open Exchange Rates
 - **Anthropic API** (`ANTHROPIC_API_KEY`) for day plans, see Day plans
 - **Claro** coverage maps (Brazil, Chile, Peru, Argentina/Uruguay), see Mobile coverage

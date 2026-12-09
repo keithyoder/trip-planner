@@ -200,4 +200,23 @@ class FollowPageTest < ActionDispatch::IntegrationTest
 
     assert_response :internal_server_error
   end
+
+  test 'the day map hands our tile server to the script, and has no attribute without one' do
+    route = @trip.routes.joins(:waypoint_start).order('waypoints.sequence').first
+    route.update_columns(segments: [{ 'distance' => 111_000, 'duration' => 5400 }])
+    tiles = 'https://trip.example.test/tiles/atlas-web/{z}/{x}/{y}.png'
+    previous = ENV.fetch('WEB_TILES_URL', nil)
+    begin
+      ENV['WEB_TILES_URL'] = tiles
+      get follow_route_path(route)
+      assert_select '[data-controller="follow-map"][data-tile-url=?]', tiles
+
+      ENV['WEB_TILES_URL'] = nil
+      get follow_route_path(route)
+      assert_select '[data-controller="follow-map"]'
+      assert_select '[data-controller="follow-map"][data-tile-url]', count: 0
+    ensure
+      ENV['WEB_TILES_URL'] = previous
+    end
+  end
 end

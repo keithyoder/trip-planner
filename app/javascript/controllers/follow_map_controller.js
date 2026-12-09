@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import L from "leaflet"
+import { addTileLayer } from "../utils/tile_layer"
 
 // The map on the read-only day pages: the planned line (ink, with a white edge)
 // and numbered stop markers on light street tiles. Touch devices pan with one finger
@@ -11,12 +12,13 @@ export default class extends Controller {
     this.map = L.map(this.element, { zoomControl: false, attributionControl: false, scrollWheelZoom: false, zoomSnap: 0.1 })
     // No "Leaflet" prefix: it is a courtesy, not a requirement, and the line has to fit a phone.
     L.control.attribution({ prefix: false }).addTo(this.map)
-    L.tileLayer("https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png?api_key=50e54c7f-f220-44f9-875c-a0ce16bc63b5", {
-      maxZoom: 19,
-      // Stadia's tiles need all three credits. One © covers the list, and OpenStreetMap's short form
-      // (without "contributors") is allowed where space is tight, as long as it links to the copyright page.
-      attribution: '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> <a href="https://openmaptiles.org/">OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(this.map)
+    // Our own tiles, falling back to OpenStreetMap (utils/tile_layer.js). OpenStreetMap's short form
+    // (without "contributors") is allowed where space is tight, as long as it links to the copyright
+    // page, and the line has to fit a phone.
+    addTileLayer(this.map, {
+      localTileUrl: this.element.dataset.tileUrl || null,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    })
     L.control.zoom({ position: "topright", zoomInTitle: "+", zoomOutTitle: "−" }).addTo(this.map)
 
     // A light map hides a pale dotted line, so the route is a solid ink line with a white edge: it reads
