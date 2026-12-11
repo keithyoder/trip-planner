@@ -8,3 +8,5 @@
 Rails.application.config.filter_parameters += %i[
   passw secret token _key crypt salt certificate otp ssn
 ]
+# The one-time code an OAuth sign-in comes back with. Anchored, so zip_code and the like stay readable.
+Rails.application.config.filter_parameters += [/\Acode\z/]

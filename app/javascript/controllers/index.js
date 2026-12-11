@@ -25,6 +25,9 @@ application.register("hello", HelloController)
 import MapsController from "./maps_controller"
 application.register("maps", MapsController)
 
+import NowPlayingController from "./now_playing_controller"
+application.register("now-playing", NowPlayingController)
+
 import OverpassMapController from "./overpass_map_controller"
 application.register("overpass-map", OverpassMapController)
 

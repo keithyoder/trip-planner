@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "ltree"
   enable_extension "pg_catalog.plpgsql"
@@ -172,6 +172,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_150000) do
     t.index ["trip_id"], name: "index_routes_on_trip_id"
     t.index ["waypoint_end_id"], name: "index_routes_on_waypoint_end_id"
     t.index ["waypoint_start_id"], name: "index_routes_on_waypoint_start_id"
+  end
+
+  create_table "spotify_connections", force: :cascade do |t|
+    t.text "refresh_token_ciphertext", null: false
+    t.text "access_token_ciphertext"
+    t.datetime "access_token_expires_at"
+    t.datetime "authorized_at", null: false
+    t.boolean "needs_reauthorization", default: false, null: false
+    t.datetime "next_check_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "step_samples", force: :cascade do |t|

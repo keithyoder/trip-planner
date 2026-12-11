@@ -1,0 +1,26 @@
+- content_for :title, t('spotify.title')
+
+.container-fluid.py-4
+  = render 'shared/page_header', title: t('spotify.title'), subtitle: t('spotify.subtitle'), icon: 'bi-spotify'
+
+  .card
+    .card-body
+      - if @connection.nil?
+        p = t('spotify.status_none')
+      - elsif @connection.needs_reauthorization?
+        p.text-danger = t('spotify.status_expired')
+      - else
+        p = t('spotify.status_on', date: l(@connection.expires_at.to_date, format: :long))
+
+      - if Spotify::Client.configured?
+        .d-flex.flex-wrap.gap-2
+          / A full page load: the next stop is Spotify's own site.
+          = button_to @connection ? t('spotify.reconnect') : t('spotify.connect'), spotify_connection_path, class: 'btn btn-primary', data: { turbo: false }
+          - if @connection
+            = button_to t('spotify.disconnect'), spotify_connection_path, method: :delete, class: 'btn btn-outline-danger'
+        p.text-muted.small.mt-3.mb-0
+          = t('spotify.redirect')
+          = ' '
+          code = spotify_callback_url
+      - else
+        p.mb-0 = t('spotify.unconfigured')

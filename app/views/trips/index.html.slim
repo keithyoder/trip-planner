@@ -4,6 +4,9 @@
     = link_to new_trip_path, class: "btn btn-primary" do
       i.bi.bi-plus-circle.me-2
       = t('trips.index.new_trip')
+    = link_to spotify_connection_path, class: 'btn btn-outline-secondary' do
+      i.bi.bi-spotify.me-2 aria-hidden="true"
+      = t('spotify.title')
   = render 'shared/page_header', title: t('trips.index.my_trips'), subtitle: t('trips.index.plan_and_manage'), icon: 'bi-suitcase-lg'
   
   - if @trips.any?

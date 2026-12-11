@@ -481,6 +481,9 @@ en:
     failed: "Google sign-in failed or was cancelled."
     sign_out: "Sign out"
   follow:
+    now_playing:
+      label: "Now playing on Spotify"
+      listen: "Listen on Spotify"
     page_title: "Following the trip · Aqui no meu mocó"
     eyebrow: "Follow the trip"
     title: "The days of the trip"
@@ -610,6 +613,22 @@ en:
     subtitle: "The trip diary and live tracking are for invited people."
     hint: "Use the Google account your invitation was sent to."
     error_title: "We couldn't log you in."
+  spotify:
+    title: "Spotify"
+    subtitle: "Shows the song you are playing on the follow page"
+    connect: "Connect Spotify"
+    reconnect: "Sign in to Spotify again"
+    disconnect: "Disconnect"
+    status_none: "Not connected."
+    status_on: "Connected. This sign-in lasts until %{date}."
+    status_expired: "Spotify ended the sign-in, so nothing is shown. Sign in again."
+    unconfigured: "SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET are not set."
+    redirect: "Redirect URI to register in the Spotify app:"
+    connected: "Spotify is connected."
+    disconnected: "Spotify is disconnected and its tokens deleted."
+    state_mismatch: "the sign-in did not start here"
+    failed: "Spotify sign-in failed: %{reason}"
+    alert: "Spotify needs you to sign in again."
   planner:
     nav:
       label: "Main"

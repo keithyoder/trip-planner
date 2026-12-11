@@ -1,0 +1,5 @@
+/ Spotify sign-ins end by themselves, and visitors only see the song disappear.
+- if SpotifyConnection.current&.needs_reauthorization?
+  .container-fluid.pt-3.d-print-none
+    .alert.alert-warning.mb-0 role="alert"
+      = link_to t('spotify.alert'), spotify_connection_path, class: 'alert-link'

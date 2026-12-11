@@ -57,6 +57,7 @@ Use service objects and concerns rather than fat models. Code is grouped into na
 | `Stops::` | `Stops::Detector` finds stops from gaps between `TripLog` segments |
 | `NetworkCoverage::` | Carrier coverage: fetchers, `RouteSignal` + `SignalSmoother` for the printed map, `Union` (scoped **per route**, not per trip) and `RouteCoverageBuilder` for the route page's overlay. See Mobile coverage |
 | `Follow::` | Read-only viewer pages under `/follow`: `Days` (a route is a day; rest days fill the gaps, grouped by arrival country) and `PlannedDay` (stats, timed stops, altitude, sun, expected weather). Weather is read from cached `WeatherEstimate` rows only, never fetched during a viewer request |
+| `Spotify::` | `Client` (the few Web API calls, plain `Net::HTTP`) and `NowPlaying`, see Now playing |
 | `Landing::` | Data for the public landing page: `Overview` (trip phase, km, daily-cached map), `TripPhase`, `TripDistances`, `CurrentTrip`, `RouteMap` (+ pure `RouteRemainder`, `MapProjection`, `CountryOutlines`) |
 | `Units::` | Locale-aware units through `default_unit_for_locale` (from locale YAML); `LocalizedUnits` presenter concern |
 | `BarometricAltitude::` | `Calibrator`, with P0 persisted in Redis |
@@ -122,12 +123,22 @@ Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per 
 - `TripDetector#save_trip` keeps a trip's match when a re-run produces exactly the same line, and clears it when the line differs.
 - Our location goes to whatever server `VALHALLA_URL` names. Stadia's map matching needs a paid plan (a free key got a 403).
 
+### Now playing (Spotify)
+
+`/follow` shows the song the connected account is playing. The page asks `/follow/now_playing` every 30 s; the server asks Spotify at most once per 30 s for the whole site (a conditional `UPDATE` on `spotify_connections.next_check_at`), and only while someone is watching. There is no poller process.
+
+- **Never store what was played.** Spotify's Developer Terms (IV.3) forbid keeping its content, so the current song lives only in the cache for 90 s. A listening history or soundtrack map needs another source.
+- Sign in at `/spotify` (admin, linked from the trip list). Refresh tokens end **180 days after sign-in** and refreshing doesn't extend them: sign in just before leaving. On `invalid_grant` the app stops asking and shows admins a banner; don't add retries.
+- `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` in the `.env` files. Redirect URIs in the Spotify app: `https://trip.tessi.com.br/spotify/callback`, and for local use `http://127.0.0.1:3000/spotify/callback` (Spotify rejects `localhost`). The app owner needs Premium.
+- Tokens are encrypted with a key derived from `secret_key_base`; if that changes, sign in again.
+- Spotify requires attribution, a link to the track, and cover art uncropped with nothing over it.
+
 ### Authentication
 
 Google sign-in, **invite-only**: a `User` row must already exist for the Google account's email. There is no sign-up path and the callback never creates users.
 
 - Add a user from the console: `User.create!(email: "...", name: "...")`. The email must match the Google account.
-- **Roles:** `users.role` is `viewer` (0, the default) or `admin` (1). Admins use the planner; viewers only see the read-only `/follow` pages. `ApplicationController` also has `before_action :require_admin!`, so every controller is admin-only unless it opts out with `skip_before_action :require_admin!` (currently `WelcomeController`, `LocalesController`, `SessionsController`, `FollowController`, `Follow::RoutesController`, `DashboardController`, which the viewers' "Live" link opens). Promote from the console: `User.find_by(email: "...").admin!`. The migration made everyone who existed at the time an admin.
+- **Roles:** `users.role` is `viewer` (0, the default) or `admin` (1). Admins use the planner; viewers only see the read-only `/follow` pages. `ApplicationController` also has `before_action :require_admin!`, so every controller is admin-only unless it opts out with `skip_before_action :require_admin!` (currently `WelcomeController`, `LocalesController`, `SessionsController`, `FollowController`, `Follow::RoutesController`, `Follow::NowPlayingController`, `DashboardController`, which the viewers' "Live" link opens). Promote from the console: `User.find_by(email: "...").admin!`. The migration made everyone who existed at the time an admin.
 - `ApplicationController` has `before_action :authenticate_user!`. Public controllers opt out with `skip_before_action :authenticate_user!` (currently `WelcomeController`, `LocalesController`, `SessionsController`). New controllers are protected by default.
 - Devise only generates session routes for `database_authenticatable`, which we don't use. `/login` (`new_user_session`) and `/logout` are plain routes to `SessionsController`; Devise's failure app needs the `new_user_session` name to exist.
 - OmniAuth 2 only accepts **POST** to `/users/auth/google_oauth2`, so the login control is a `button_to`, never a link.

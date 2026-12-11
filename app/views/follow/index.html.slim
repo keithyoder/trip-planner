@@ -1,4 +1,6 @@
 - content_for :title, t('follow.page_title')
+- content_for :scripts do
+  = javascript_include_tag 'application', defer: true
 = render 'follow/header', current: :days
 
 main.main.wrap#dias
@@ -11,6 +13,7 @@ main.main.wrap#dias
     = render 'welcome/map', overview: @overview, map: @map
     div
       = render 'welcome/stats', overview: @overview
+      div data-controller="now-playing" data-now-playing-url-value=follow_now_playing_path aria-live="polite"
       .now
         = link_to t('follow.live_dashboard'), dashboard_path, class: 'btn btn-primary btn-sm', data: { turbo: false }
 
