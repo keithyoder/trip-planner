@@ -26,9 +26,10 @@ module Follow
       return head :unprocessable_content unless uri.match?(TRACK_URI)
 
       Spotify::Player.queue(uri)
-      back notice: t('follow.songs.queued', title: params[:title])
+      redirect_to follow_songs_path, notice: t('follow.songs.queued', title: params[:title])
     rescue Spotify::Client::Error => e
-      back alert: failure(e)
+      # Keeps the results on screen, to try again.
+      redirect_to follow_songs_path(q: params[:q].presence), alert: failure(e)
     end
 
     private
@@ -43,11 +44,6 @@ module Follow
     def failure(error)
       Rails.logger.error("[Spotify] Follower request failed: #{error.message}")
       error.is_a?(Spotify::Client::NoActiveDevice) ? t('follow.songs.no_device') : t('follow.songs.failed')
-    end
-
-    # Back to the same results, to add another.
-    def back(**flash)
-      redirect_to follow_songs_path(q: params[:q].presence), flash
     end
 
     def too_many

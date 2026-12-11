@@ -9,8 +9,11 @@ module Spotify
     CACHE_KEY = 'spotify/now_playing'
     # If checks start failing (or the car goes offline) the song drops off soon.
     CACHE_TTL = 90.seconds
+    # How much of Spotify's queue is shown.
+    UPCOMING = 5
 
-    Track = Data.define(:title, :subtitle, :url, :art_url, :ends_at)
+    Track = Data.define(:title, :subtitle, :url, :art_url, :ends_at, :upcoming)
+    Upcoming = Data.define(:title, :subtitle, :url)
 
     class << self
       # @return [Track, nil]
@@ -28,7 +31,7 @@ module Spotify
       private
 
       def check(connection)
-        remember(track_from(Client.currently_playing(connection.fresh_access_token!)))
+        remember(song_with_queue(connection.fresh_access_token!))
       rescue Client::InvalidGrant => e
         sign_in_ended(connection, e)
       rescue Client::RateLimited => e
@@ -37,6 +40,23 @@ module Spotify
       rescue Client::Unauthorized
         connection.forget_access_token!
         raise
+      end
+
+      def song_with_queue(token)
+        track = track_from(Client.currently_playing(token))
+        track&.with(upcoming: upcoming(token))
+      end
+
+      # A sign-in from before the queue was shown lacks the permission. That must
+      # not take the current song down with it.
+      def upcoming(token)
+        Client.current_queue(token).first(UPCOMING).map do |item|
+          Upcoming.new(title: item['name'], url: item.dig('external_urls', 'spotify'),
+                       subtitle: Item.credits(item)[:subtitle])
+        end
+      rescue Client::Unauthorized, Client::Forbidden => e
+        Rails.logger.warn("[Spotify] Queue not shown (#{e.message}); sign in again at /spotify")
+        []
       end
 
       def remember(track)
@@ -57,7 +77,7 @@ module Spotify
 
         remaining = (item['duration_ms'] - payload['progress_ms'].to_i) / 1000.0
         Track.new(title: item['name'], url: item.dig('external_urls', 'spotify'),
-                  ends_at: Time.current + remaining, **Item.credits(item))
+                  ends_at: Time.current + remaining, upcoming: [], **Item.credits(item))
       end
     end
   end

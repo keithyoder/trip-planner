@@ -28,13 +28,16 @@ module SpotifyHelpers
   end
 
   # Replaces Spotify's answer for the block and counts how often it was asked.
-  def with_spotify(answer)
+  def with_spotify(answer, queue: [])
     calls = []
     reply = lambda do |token|
       calls << token
       answer.respond_to?(:call) ? answer.call : answer
     end
-    with_class_method(Spotify::Client, :currently_playing, reply) { yield calls }
+    upcoming = ->(_) { queue.respond_to?(:call) ? queue.call : queue }
+    with_class_method(Spotify::Client, :current_queue, upcoming) do
+      with_class_method(Spotify::Client, :currently_playing, reply) { yield calls }
+    end
   end
 
   # The test environment's cache is a null store.
