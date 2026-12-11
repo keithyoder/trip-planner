@@ -58,12 +58,10 @@ module Spotify
       # @return [Hash, nil] nil when Spotify has nothing to report (204)
       def currently_playing(access_token)
         response = authorized(Net::HTTP::Get, CURRENTLY_PLAYING_URL, access_token)
+        return if response.is_a?(Net::HTTPNoContent)
 
-        case response
-        when Net::HTTPNoContent then nil
-        when Net::HTTPOK then JSON.parse(response.body)
-        else fail_with(response)
-        end
+        fail_with(response) unless response.is_a?(Net::HTTPOK)
+        JSON.parse(response.body)
       end
 
       # @return [Array<Hash>] matching tracks
@@ -75,12 +73,13 @@ module Spotify
         JSON.parse(response.body).fetch('tracks').fetch('items')
       end
 
-      # @return [Array<Hash>] what plays next, soonest first
+      # @return [Hash] 'currently_playing', and 'queue': what plays next, soonest first
       def current_queue(access_token)
         response = authorized(Net::HTTP::Get, QUEUE_URL, access_token)
-        fail_with(response) unless response.is_a?(Net::HTTPOK)
+        return { 'queue' => [] } if response.is_a?(Net::HTTPNoContent)
 
-        JSON.parse(response.body).fetch('queue')
+        fail_with(response) unless response.is_a?(Net::HTTPOK)
+        JSON.parse(response.body)
       end
 
       def add_to_queue(access_token, track_uri)

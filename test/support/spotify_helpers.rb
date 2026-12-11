@@ -34,7 +34,7 @@ module SpotifyHelpers
       calls << token
       answer.respond_to?(:call) ? answer.call : answer
     end
-    upcoming = ->(_) { queue.respond_to?(:call) ? queue.call : queue }
+    upcoming = ->(_) { { 'queue' => queue.respond_to?(:call) ? queue.call : queue } }
     with_class_method(Spotify::Client, :current_queue, upcoming) do
       with_class_method(Spotify::Client, :currently_playing, reply) { yield calls }
     end

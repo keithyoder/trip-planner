@@ -483,6 +483,7 @@ pt:
     sign_out: "Sair"
   follow:
     songs:
+      duplicate: "Essa música já está tocando ou na fila."
       heading: "Coloque uma música na nossa fila"
       placeholder: "Música ou artista"
       search: "Buscar"

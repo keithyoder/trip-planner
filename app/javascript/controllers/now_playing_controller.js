@@ -8,14 +8,25 @@ export default class extends Controller {
   connect() {
     this.refresh = this.refresh.bind(this)
     this.refresh()
-    this.timer = setInterval(this.refresh, 30000)
+    // A second over the server's 30 s, so a request arriving a little early doesn't get the old answer.
+    this.timer = setInterval(this.refresh, 31000)
     // A tab coming back from the background should not show an old song for up to 30 s.
     document.addEventListener("visibilitychange", this.refresh)
   }
 
   disconnect() {
     clearInterval(this.timer)
+    clearTimeout(this.soon)
     document.removeEventListener("visibilitychange", this.refresh)
+  }
+
+  // After a song is added, so the person who added it sees it in the queue. The
+  // server lets the next check through about a second after the add.
+  added(event) {
+    if (!event.detail.formSubmission.action.endsWith("/follow/queue")) return
+
+    clearTimeout(this.soon)
+    this.soon = setTimeout(this.refresh, 2000)
   }
 
   async refresh() {
@@ -39,6 +50,10 @@ export default class extends Controller {
     if (html === this.shown) return
 
     this.shown = html
+    // Keep the reader's place in the queue.
+    const scrolled = this.element.querySelector(".up-next ol")?.scrollTop
     this.element.innerHTML = html
+    const list = this.element.querySelector(".up-next ol")
+    if (list && scrolled) list.scrollTop = scrolled
   }
 }
