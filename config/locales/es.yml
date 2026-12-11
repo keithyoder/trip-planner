@@ -477,6 +477,9 @@ es:
     failed: "El inicio de sesión con Google falló o fue cancelado."
     sign_out: "Cerrar sesión"
   follow:
+    now_playing:
+      label: "Sonando ahora en Spotify"
+      listen: "Escuchar en Spotify"
     page_title: "Siguiendo el viaje · Aqui no meu mocó"
     eyebrow: "Seguir el viaje"
     title: "Los días del viaje"
@@ -606,6 +609,22 @@ es:
     subtitle: "El diario del viaje y el seguimiento en vivo son para quienes fueron invitados."
     hint: "Usa la cuenta de Google a la que llegó tu invitación."
     error_title: "No pudimos iniciar tu sesión."
+  spotify:
+    title: "Spotify"
+    subtitle: "Muestra en la página de seguimiento la canción que estás escuchando"
+    connect: "Conectar Spotify"
+    reconnect: "Volver a entrar en Spotify"
+    disconnect: "Desconectar"
+    status_none: "Sin conectar."
+    status_on: "Conectado. Este inicio de sesión dura hasta el %{date}."
+    status_expired: "Spotify cerró la sesión, así que no se muestra nada. Vuelve a entrar."
+    unconfigured: "SPOTIFY_CLIENT_ID y SPOTIFY_CLIENT_SECRET no están definidos."
+    redirect: "URI de redirección a registrar en la app de Spotify:"
+    connected: "Spotify conectado."
+    disconnected: "Spotify desconectado y tokens borrados."
+    state_mismatch: "el inicio de sesión no empezó aquí"
+    failed: "Falló el inicio de sesión en Spotify: %{reason}"
+    alert: "Spotify necesita que vuelvas a iniciar sesión."
   planner:
     nav:
       label: "Principal"

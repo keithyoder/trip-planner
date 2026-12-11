@@ -482,6 +482,9 @@ pt:
     failed: "O login com o Google falhou ou foi cancelado."
     sign_out: "Sair"
   follow:
+    now_playing:
+      label: "Tocando agora no Spotify"
+      listen: "Ouvir no Spotify"
     page_title: "Acompanhando a viagem · Aqui no meu mocó"
     eyebrow: "Acompanhar a viagem"
     title: "Os dias da viagem"
@@ -611,6 +614,22 @@ pt:
     subtitle: "O diário da viagem e o rastreio ao vivo são para quem foi convidado."
     hint: "Use a conta Google que recebeu o convite."
     error_title: "Não foi possível entrar."
+  spotify:
+    title: "Spotify"
+    subtitle: "Mostra na página de acompanhamento a música que você está ouvindo"
+    connect: "Conectar o Spotify"
+    reconnect: "Entrar no Spotify de novo"
+    disconnect: "Desconectar"
+    status_none: "Não conectado."
+    status_on: "Conectado. Este login vale até %{date}."
+    status_expired: "O Spotify encerrou o login, então nada é mostrado. Entre de novo."
+    unconfigured: "SPOTIFY_CLIENT_ID e SPOTIFY_CLIENT_SECRET não estão definidos."
+    redirect: "URI de redirecionamento a cadastrar no app do Spotify:"
+    connected: "Spotify conectado."
+    disconnected: "Spotify desconectado e tokens apagados."
+    state_mismatch: "o login não começou aqui"
+    failed: "O login no Spotify falhou: %{reason}"
+    alert: "O Spotify precisa que você entre de novo."
   planner:
     nav:
       label: "Principal"
