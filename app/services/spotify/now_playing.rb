@@ -6,6 +6,8 @@ module Spotify
   # someone is watching. The answer is held briefly in the cache and never stored.
   class NowPlaying
     CHECK_INTERVAL = 30.seconds
+    # Spotify needs a moment before an added song shows in its queue.
+    SETTLE_TIME = 1.second
     CACHE_KEY = 'spotify/now_playing'
     # If checks start failing (or the car goes offline) the song drops off soon.
     CACHE_TTL = 90.seconds
@@ -26,6 +28,11 @@ module Spotify
         track = Rails.cache.read(CACHE_KEY)
         # A song that has ended stays only until the next check is due.
         track if track && Time.current <= track.ends_at + CHECK_INTERVAL
+      end
+
+      # Something we did changed the queue: don't wait out the interval.
+      def expire!
+        SpotifyConnection.current&.expedite_check!(SETTLE_TIME, CHECK_INTERVAL)
       end
 
       private
@@ -50,7 +57,7 @@ module Spotify
       # A sign-in from before the queue was shown lacks the permission. That must
       # not take the current song down with it.
       def upcoming(token)
-        Client.current_queue(token).first(UPCOMING).map do |item|
+        Client.current_queue(token).fetch('queue').first(UPCOMING).map do |item|
           Upcoming.new(title: item['name'], url: item.dig('external_urls', 'spotify'),
                        subtitle: Item.credits(item)[:subtitle])
         end

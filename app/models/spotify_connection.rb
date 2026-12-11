@@ -41,6 +41,14 @@ class SpotifyConnection < ApplicationRecord
     won
   end
 
+  # Brings the next check forward. A wait longer than the normal interval is
+  # Spotify's rate limit asking, and is left alone.
+  def expedite_check!(delay, interval)
+    self.class.where(id: id)
+        .where('next_check_at <= ?', interval.from_now)
+        .update_all(next_check_at: delay.from_now)
+  end
+
   def postpone_checks!(duration)
     update!(next_check_at: duration.from_now)
   end

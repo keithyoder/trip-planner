@@ -25,7 +25,7 @@ module Follow
       uri = params.require(:uri)
       return head :unprocessable_content unless uri.match?(TRACK_URI)
 
-      Spotify::Player.queue(uri)
+      add(uri)
       redirect_to follow_songs_path, notice: t('follow.songs.queued', title: params[:title])
     rescue Spotify::Client::Error => e
       # Keeps the results on screen, to try again.
@@ -33,6 +33,10 @@ module Follow
     end
 
     private
+
+    def add(uri)
+      Spotify::Player.queue(uri, title: params[:title], credit: params[:credit])
+    end
 
     def search
       @songs = Spotify::Player.search(params[:q].first(250))
@@ -42,6 +46,8 @@ module Follow
 
     # The reason is for the log: a follower can only wait or tell us.
     def failure(error)
+      return t('follow.songs.duplicate') if error.is_a?(Spotify::Player::Duplicate)
+
       Rails.logger.error("[Spotify] Follower request failed: #{error.message}")
       error.is_a?(Spotify::Client::NoActiveDevice) ? t('follow.songs.no_device') : t('follow.songs.failed')
     end

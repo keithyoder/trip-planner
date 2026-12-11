@@ -478,6 +478,7 @@ es:
     sign_out: "Cerrar sesión"
   follow:
     songs:
+      duplicate: "Esa canción ya está sonando o en la cola."
       heading: "Pon una canción en nuestra cola"
       placeholder: "Canción o artista"
       search: "Buscar"

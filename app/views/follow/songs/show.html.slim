@@ -26,4 +26,4 @@ turbo-frame id="songs"
                 p.now-playing-by = song.subtitle
                 - if song.url
                   a.now-playing-link href=song.url target="_blank" rel="noopener" = t('follow.now_playing.listen')
-              = button_to t('follow.songs.add'), follow_queue_path, params: { uri: song.uri, title: song.title, q: params[:q] }, class: 'btn btn-primary btn-sm', form_class: 'songs-add'
+              = button_to t('follow.songs.add'), follow_queue_path, params: { uri: song.uri, title: song.title, credit: song.subtitle, q: params[:q] }, class: 'btn btn-primary btn-sm', form_class: 'songs-add'

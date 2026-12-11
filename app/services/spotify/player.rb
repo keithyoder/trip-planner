@@ -6,6 +6,9 @@ module Spotify
   class Player
     Song = Data.define(:uri, :title, :subtitle, :url, :art_url)
 
+    # The song is playing or already coming up.
+    class Duplicate < Client::Error; end
+
     class << self
       # @return [Array<Song>]
       def search(query)
@@ -15,12 +18,27 @@ module Spotify
         end
       end
 
-      # Plays after the current song, on whichever device is playing.
-      def queue(uri)
-        with_token { |token| Client.add_to_queue(token, uri) }
+      # Plays after the current song, on whichever device is playing. The title and
+      # credit also catch the same song from another album, which has its own URI.
+      # @raise [Duplicate]
+      def queue(uri, title: nil, credit: nil)
+        with_token do |token|
+          raise Duplicate, 'Already playing or queued' if coming_up?(token, uri, [title, credit])
+
+          Client.add_to_queue(token, uri)
+        end
+        NowPlaying.expire!
       end
 
       private
+
+      # Asked afresh, not from the cache: someone may have added it seconds ago.
+      def coming_up?(token, uri, name)
+        player = Client.current_queue(token)
+        [player['currently_playing'], *player['queue']].compact.any? do |item|
+          item['uri'] == uri || [item['name'], Item.credits(item)[:subtitle]] == name
+        end
+      end
 
       def with_token
         connection = SpotifyConnection.current

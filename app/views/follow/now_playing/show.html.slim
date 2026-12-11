@@ -16,7 +16,8 @@
   - if @track.upcoming.any?
     .up-next
       p.now-playing-label = t('follow.now_playing.up_next')
-      ol
+      / Focusable, so the keyboard can scroll it.
+      ol tabindex="0" aria-label=t('follow.now_playing.up_next')
         - @track.upcoming.each do |song|
           li
             - if song.url

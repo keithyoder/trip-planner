@@ -482,6 +482,7 @@ en:
     sign_out: "Sign out"
   follow:
     songs:
+      duplicate: "That song is already playing or in the queue."
       heading: "Add a song to our queue"
       placeholder: "Song or artist"
       search: "Search"

@@ -125,14 +125,14 @@ Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per 
 
 ### Now playing (Spotify)
 
-`/follow` shows the song the connected account is playing. The page asks `/follow/now_playing` every 30 s; the server asks Spotify at most once per 30 s for the whole site (a conditional `UPDATE` on `spotify_connections.next_check_at`), and only while someone is watching. There is no poller process. While a song plays, the same check also reads the queue and shows the next 5 songs (a second request).
+`/follow` shows the song the connected account is playing. The page asks `/follow/now_playing` every 30 s; the server asks Spotify at most once per 30 s for the whole site (a conditional `UPDATE` on `spotify_connections.next_check_at`), and only while someone is watching. There is no poller process. While a song plays, the same check also reads the queue and shows the next 5 songs (a second request). Adding a song brings the next check forward to 1 s later (not past a 429 wait), and that page asks again after 2 s; the rate limit on adding bounds these extra checks.
 
 - **Never store what was played.** Spotify's Developer Terms (IV.3) forbid keeping its content, so the current song lives only in the cache for 90 s. A listening history or soundtrack map needs another source.
 - Sign in at `/spotify` (admin, linked from the trip list). Refresh tokens end **180 days after sign-in** and refreshing doesn't extend them: sign in just before leaving. On `invalid_grant` the app stops asking and shows admins a banner; don't add retries.
 - `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` in the `.env` files. Redirect URIs in the Spotify app: `https://trip.tessi.com.br/spotify/callback`, and for local use `http://127.0.0.1:3000/spotify/callback` (Spotify rejects `localhost`). The app owner needs Premium.
 - Tokens are encrypted with a key derived from `secret_key_base`; if that changes, sign in again.
 - Spotify requires attribution, a link to the track, and cover art uncropped with nothing over it.
-- Followers search (10 results at most) and add straight to the playback queue from `/follow`, **with no approval** (`Follow::SongsController`, one Turbo frame). The brake is a per-person rate limit: 5 songs per 10 minutes, 30 searches per 5. It needs Spotify active on a device. A new scope in `Client::SCOPE` only applies after signing in again.
+- Followers search (10 results at most) and add straight to the playback queue from `/follow`, **with no approval** (`Follow::SongsController`, one Turbo frame). The brake is a per-person rate limit: 5 songs per 10 minutes, 30 searches per 5. It needs Spotify active on a device. A song already playing or in Spotify's queue (same URI, or same title and artists) is refused; the queue includes upcoming playlist songs, which count too. A new scope in `Client::SCOPE` only applies after signing in again.
 
 ### Authentication
 
