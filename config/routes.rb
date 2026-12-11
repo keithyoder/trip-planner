@@ -16,6 +16,8 @@ Rails.application.routes.draw do # rubocop:disable Metrics/BlockLength
   get 'follow', to: 'follow#index'
   get 'follow/routes/:id', to: 'follow/routes#show', as: :follow_route
   get 'follow/now_playing', to: 'follow/now_playing#show', as: :follow_now_playing
+  get 'follow/songs', to: 'follow/songs#show', as: :follow_songs
+  post 'follow/queue', to: 'follow/songs#create', as: :follow_queue
 
   # The one Spotify sign-in behind "now playing" (admin only).
   resource :spotify_connection, path: 'spotify', only: %i[show create destroy]

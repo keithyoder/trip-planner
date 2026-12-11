@@ -482,6 +482,17 @@ pt:
     failed: "O login com o Google falhou ou foi cancelado."
     sign_out: "Sair"
   follow:
+    songs:
+      heading: "Coloque uma música na nossa fila"
+      placeholder: "Música ou artista"
+      search: "Buscar"
+      add: "Adicionar"
+      none: "Nenhuma música encontrada."
+      from_spotify: "Resultados do Spotify"
+      queued: "Adicionada à fila: %{title}"
+      no_device: "Nada está tocando no carro agora. Tente mais tarde."
+      failed: "Não deu certo. Tente mais tarde."
+      too_many: "Foi muita coisa de uma vez. Espere alguns minutos."
     now_playing:
       label: "Tocando agora no Spotify"
       listen: "Ouvir no Spotify"
@@ -615,6 +626,7 @@ pt:
     hint: "Use a conta Google que recebeu o convite."
     error_title: "Não foi possível entrar."
   spotify:
+    queue_note: "Quem acompanha pode colocar músicas na sua fila. Isso só funciona com um login feito depois que a fila foi criada."
     title: "Spotify"
     subtitle: "Mostra na página de acompanhamento a música que você está ouvindo"
     connect: "Conectar o Spotify"

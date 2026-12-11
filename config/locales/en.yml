@@ -481,6 +481,17 @@ en:
     failed: "Google sign-in failed or was cancelled."
     sign_out: "Sign out"
   follow:
+    songs:
+      heading: "Add a song to our queue"
+      placeholder: "Song or artist"
+      search: "Search"
+      add: "Add"
+      none: "No songs found."
+      from_spotify: "Results from Spotify"
+      queued: "Added to the queue: %{title}"
+      no_device: "Nothing is playing in the car right now. Try again later."
+      failed: "That didn't work. Try again later."
+      too_many: "That's a lot at once. Wait a few minutes."
     now_playing:
       label: "Now playing on Spotify"
       listen: "Listen on Spotify"
@@ -614,6 +625,7 @@ en:
     hint: "Use the Google account your invitation was sent to."
     error_title: "We couldn't log you in."
   spotify:
+    queue_note: "Followers can add songs to your queue. That works only with a sign-in made after the queue was added."
     title: "Spotify"
     subtitle: "Shows the song you are playing on the follow page"
     connect: "Connect Spotify"

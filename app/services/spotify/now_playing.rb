@@ -57,22 +57,7 @@ module Spotify
 
         remaining = (item['duration_ms'] - payload['progress_ms'].to_i) / 1000.0
         Track.new(title: item['name'], url: item.dig('external_urls', 'spotify'),
-                  ends_at: Time.current + remaining, **credits(item))
-      end
-
-      # A song is credited to its artists, a podcast episode to its show.
-      def credits(item)
-        if item['type'] == 'episode'
-          { subtitle: item.dig('show', 'name'), art_url: art_url(item['images']) }
-        else
-          { subtitle: item['artists'].pluck('name').join(', '), art_url: art_url(item.dig('album', 'images')) }
-        end
-      end
-
-      # The smallest image still sharp at the size we show it (72px on a retina screen).
-      def art_url(images)
-        sorted = Array(images).sort_by { |image| image['width'].to_i }
-        (sorted.find { |image| image['width'].to_i >= 144 } || sorted.last)&.fetch('url')
+                  ends_at: Time.current + remaining, **Item.credits(item))
       end
     end
   end

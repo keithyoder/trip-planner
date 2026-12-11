@@ -218,6 +218,17 @@ html,body{margin:0;background:#141414}
 .now-playing-by{font-size:13px;line-height:20px;color:#bdb6aa}
 .page a.now-playing-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:13px}
 .now-playing-link svg{flex:none;color:#ffffff}
+.songs{padding:24px;margin-bottom:48px}
+.songs p{margin:0}
+.songs-form{display:flex;gap:8px;margin-top:16px}
+.songs-form input{flex:1;min-width:0;min-height:44px;padding:0 14px;font:400 16px/20px "Poppins",system-ui,sans-serif;color:#f4efe6;background:#141414;border:1px solid #3a3835;border-radius:10px}
+.songs .songs-message{margin-top:12px;font-weight:600}
+.songs-message.is-alert{color:#ffc20e}
+.songs .songs-source{margin-top:16px;font-size:13px;line-height:20px;color:#bdb6aa}
+.songs-list{list-style:none;margin:0;padding:0}
+.songs-list li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #3a3835}
+.songs-list .now-playing-text{flex:1}
+.songs-add{flex:none;margin:0}
 .group{margin-bottom:36px}
 .pager{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:8px 0;border:1px dashed #3a3835;border-radius:10px;color:#f4efe6;font-weight:600;text-decoration:none}
 .pager:hover{border-color:#ffc20e;color:#ffc20e}

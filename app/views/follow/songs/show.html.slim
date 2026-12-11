@@ -1,0 +1,29 @@
+turbo-frame id="songs"
+  .songs.card
+    h2.h2 = t('follow.songs.heading')
+    = form_with url: follow_songs_path, method: :get, class: 'songs-form' do
+      = search_field_tag :q, params[:q], maxlength: 250, required: true, placeholder: t('follow.songs.placeholder'), aria: { label: t('follow.songs.placeholder') }
+      button.btn.btn-primary.btn-sm type="submit" = t('follow.songs.search')
+
+    - if flash[:notice]
+      p.songs-message role="status" = flash[:notice]
+    - if flash[:alert]
+      p.songs-message.is-alert role="alert" = flash[:alert]
+
+    - if @songs
+      - if @songs.empty?
+        p.songs-message = t('follow.songs.none')
+      - else
+        / Spotify's rules: say where this comes from, link to each song, leave covers uncropped and uncovered.
+        p.songs-source = t('follow.songs.from_spotify')
+        ul.songs-list
+          - @songs.each do |song|
+            li
+              - if song.art_url
+                = image_tag song.art_url, class: 'now-playing-art', width: 56, height: 56, alt: ''
+              .now-playing-text
+                p.now-playing-title = song.title
+                p.now-playing-by = song.subtitle
+                - if song.url
+                  a.now-playing-link href=song.url target="_blank" rel="noopener" = t('follow.now_playing.listen')
+              = button_to t('follow.songs.add'), follow_queue_path, params: { uri: song.uri, title: song.title, q: params[:q] }, class: 'btn btn-primary btn-sm', form_class: 'songs-add'

@@ -8,6 +8,9 @@ module Spotify
     # The sign-in is gone (expired, revoked or replaced). Only signing in again helps.
     class InvalidGrant < Error; end
     class Unauthorized < Error; end
+    class Forbidden < Error; end
+    # Nothing is playing or recently paused, so there is no queue to add to.
+    class NoActiveDevice < Error; end
 
     # Too many requests: nothing may be asked before retry_after has passed.
     class RateLimited < Error
@@ -24,7 +27,12 @@ module Spotify
     AUTHORIZE_URL = 'https://accounts.spotify.com/authorize'
     TOKEN_URL = URI('https://accounts.spotify.com/api/token')
     CURRENTLY_PLAYING_URL = URI('https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode')
-    SCOPE = 'user-read-currently-playing'
+    SEARCH_URL = 'https://api.spotify.com/v1/search'
+    QUEUE_URL = 'https://api.spotify.com/v1/me/player/queue'
+    # Changing this means signing in again: a refresh never adds permissions.
+    SCOPE = 'user-read-currently-playing user-modify-playback-state'
+    # The most a search may ask for.
+    SEARCH_LIMIT = 10
     # Used when a 429 comes without a Retry-After header.
     DEFAULT_RETRY_AFTER = 5.minutes
 
@@ -49,16 +57,32 @@ module Spotify
 
       # @return [Hash, nil] nil when Spotify has nothing to report (204)
       def currently_playing(access_token)
-        request = Net::HTTP::Get.new(CURRENTLY_PLAYING_URL)
-        request['Authorization'] = "Bearer #{access_token}"
-        response = perform(CURRENTLY_PLAYING_URL, request)
+        response = authorized(Net::HTTP::Get, CURRENTLY_PLAYING_URL, access_token)
 
         case response
         when Net::HTTPNoContent then nil
         when Net::HTTPOK then JSON.parse(response.body)
-        when Net::HTTPUnauthorized then raise Unauthorized, 'Spotify rejected the access token'
         else fail_with(response)
         end
+      end
+
+      # @return [Array<Hash>] matching tracks
+      def search(access_token, query)
+        uri = URI("#{SEARCH_URL}?#{{ q: query, type: 'track', limit: SEARCH_LIMIT }.to_query}")
+        response = authorized(Net::HTTP::Get, uri, access_token)
+        fail_with(response) unless response.is_a?(Net::HTTPOK)
+
+        JSON.parse(response.body).fetch('tracks').fetch('items')
+      end
+
+      def add_to_queue(access_token, track_uri)
+        uri = URI("#{QUEUE_URL}?#{{ uri: track_uri }.to_query}")
+        # An empty body, so that a Content-Length is sent.
+        response = authorized(Net::HTTP::Post, uri, access_token, body: '')
+        return if response.is_a?(Net::HTTPSuccess)
+        raise NoActiveDevice, 'No active Spotify device' if response.is_a?(Net::HTTPNotFound)
+
+        fail_with(response)
       end
 
       private
@@ -73,6 +97,14 @@ module Spotify
         body = JSON.parse(response.body)
         Tokens.new(access_token: body.fetch('access_token'), refresh_token: body['refresh_token'],
                    expires_in: body.fetch('expires_in'))
+      end
+
+      def authorized(verb, uri, access_token, body: nil)
+        uri = URI(uri.to_s)
+        request = verb.new(uri)
+        request['Authorization'] = "Bearer #{access_token}"
+        request.body = body
+        perform(uri, request)
       end
 
       def perform(uri, request)
@@ -91,7 +123,15 @@ module Spotify
         code = error_code(response)
         raise InvalidGrant, 'Spotify says the sign-in is no longer valid' if code == 'invalid_grant'
 
-        raise Error, "Spotify answered #{response.code} #{code}".strip
+        raise error_class(response), "Spotify answered #{response.code} #{code}".strip
+      end
+
+      def error_class(response)
+        case response
+        when Net::HTTPUnauthorized then Unauthorized
+        when Net::HTTPForbidden then Forbidden
+        else Error
+        end
       end
 
       def error_code(response)
