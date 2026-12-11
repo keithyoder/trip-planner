@@ -28,9 +28,9 @@ module Spotify
     TOKEN_URL = URI('https://accounts.spotify.com/api/token')
     CURRENTLY_PLAYING_URL = URI('https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode')
     SEARCH_URL = 'https://api.spotify.com/v1/search'
-    QUEUE_URL = 'https://api.spotify.com/v1/me/player/queue'
+    QUEUE_URL = URI('https://api.spotify.com/v1/me/player/queue')
     # Changing this means signing in again: a refresh never adds permissions.
-    SCOPE = 'user-read-currently-playing user-modify-playback-state'
+    SCOPE = 'user-read-currently-playing user-read-playback-state user-modify-playback-state'
     # The most a search may ask for.
     SEARCH_LIMIT = 10
     # Used when a 429 comes without a Retry-After header.
@@ -73,6 +73,14 @@ module Spotify
         fail_with(response) unless response.is_a?(Net::HTTPOK)
 
         JSON.parse(response.body).fetch('tracks').fetch('items')
+      end
+
+      # @return [Array<Hash>] what plays next, soonest first
+      def current_queue(access_token)
+        response = authorized(Net::HTTP::Get, QUEUE_URL, access_token)
+        fail_with(response) unless response.is_a?(Net::HTTPOK)
+
+        JSON.parse(response.body).fetch('queue')
       end
 
       def add_to_queue(access_token, track_uri)

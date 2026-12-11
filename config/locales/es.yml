@@ -489,6 +489,7 @@ es:
       failed: "No funcionó. Inténtalo más tarde."
       too_many: "Es mucho de golpe. Espera unos minutos."
     now_playing:
+      up_next: "A continuación"
       label: "Sonando ahora en Spotify"
       listen: "Escuchar en Spotify"
     page_title: "Siguiendo el viaje · Aqui no meu mocó"

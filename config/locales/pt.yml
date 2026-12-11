@@ -494,6 +494,7 @@ pt:
       failed: "Não deu certo. Tente mais tarde."
       too_many: "Foi muita coisa de uma vez. Espere alguns minutos."
     now_playing:
+      up_next: "A seguir"
       label: "Tocando agora no Spotify"
       listen: "Ouvir no Spotify"
     page_title: "Acompanhando a viagem · Aqui no meu mocó"

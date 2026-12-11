@@ -24,6 +24,33 @@ class SpotifyNowPlayingTest < ActiveSupport::TestCase
     end
   end
 
+  test 'lists the next few songs of the queue' do
+    connect_spotify
+    queue = Array.new(8) { |i| track_item("Next #{i}") }
+
+    with_memory_cache do
+      with_spotify(playing_payload, queue: queue) do
+        upcoming = Spotify::NowPlaying.current.upcoming
+
+        assert_equal ['Next 0', 'Next 1', 'Next 2', 'Next 3', 'Next 4'], upcoming.map(&:title)
+        assert_equal 'Almir, Renato', upcoming.first.subtitle
+      end
+    end
+  end
+
+  test 'still shows the song when the sign-in may not read the queue' do
+    connect_spotify
+
+    with_memory_cache do
+      with_spotify(playing_payload, queue: -> { raise Spotify::Client::Forbidden, 'no scope' }) do
+        track = Spotify::NowPlaying.current
+
+        assert_equal 'Estrada', track.title
+        assert_empty track.upcoming
+      end
+    end
+  end
+
   test 'shows nothing when paused, and drops a song that has ended' do
     connect_spotify
 

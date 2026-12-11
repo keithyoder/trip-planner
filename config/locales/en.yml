@@ -493,6 +493,7 @@ en:
       failed: "That didn't work. Try again later."
       too_many: "That's a lot at once. Wait a few minutes."
     now_playing:
+      up_next: "Up next"
       label: "Now playing on Spotify"
       listen: "Listen on Spotify"
     page_title: "Following the trip · Aqui no meu mocó"

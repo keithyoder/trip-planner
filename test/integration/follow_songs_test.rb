@@ -25,8 +25,12 @@ class FollowSongsTest < ActionDispatch::IntegrationTest
       post follow_queue_path, params: { uri: 'spotify:track:abc', title: 'Romaria', q: 'romaria' }
     end
     assert_equal ['spotify:track:abc'], queued
-    assert_redirected_to follow_songs_path(q: 'romaria')
-    assert_equal 'Added to the queue: Romaria', flash[:notice]
+    # The search closes: no results left, an empty box.
+    assert_redirected_to follow_songs_path
+    follow_redirect!
+    assert_select '.songs-message', 'Added to the queue: Romaria'
+    assert_select '.songs-list', 0
+    assert_select 'input[name=q][value]', 0
   end
 
   test 'each follower can add only a few songs at a time' do

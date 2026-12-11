@@ -125,7 +125,7 @@ Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per 
 
 ### Now playing (Spotify)
 
-`/follow` shows the song the connected account is playing. The page asks `/follow/now_playing` every 30 s; the server asks Spotify at most once per 30 s for the whole site (a conditional `UPDATE` on `spotify_connections.next_check_at`), and only while someone is watching. There is no poller process.
+`/follow` shows the song the connected account is playing. The page asks `/follow/now_playing` every 30 s; the server asks Spotify at most once per 30 s for the whole site (a conditional `UPDATE` on `spotify_connections.next_check_at`), and only while someone is watching. There is no poller process. While a song plays, the same check also reads the queue and shows the next 5 songs (a second request).
 
 - **Never store what was played.** Spotify's Developer Terms (IV.3) forbid keeping its content, so the current song lives only in the cache for 90 s. A listening history or soundtrack map needs another source.
 - Sign in at `/spotify` (admin, linked from the trip list). Refresh tokens end **180 days after sign-in** and refreshing doesn't extend them: sign in just before leaving. On `invalid_grant` the app stops asking and shows admins a banner; don't add retries.
