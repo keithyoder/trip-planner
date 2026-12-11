@@ -47,9 +47,7 @@ class SpotifyConnection < ApplicationRecord
 
   # A usable access token, refreshing it first when needed.
   def fresh_access_token!
-    return decrypt(access_token_ciphertext) if access_token_valid?
-
-    store_tokens!(Spotify::Client.refresh(decrypt(refresh_token_ciphertext)))
+    refresh_access_token! unless access_token_valid?
     decrypt(access_token_ciphertext)
   end
 
@@ -70,6 +68,14 @@ class SpotifyConnection < ApplicationRecord
   end
 
   private
+
+  # Locked, and checked again once the lock is held: a poll and a button press
+  # refreshing together would both spend the same rotating refresh token.
+  def refresh_access_token!
+    with_lock do
+      store_tokens!(Spotify::Client.refresh(decrypt(refresh_token_ciphertext))) unless access_token_valid?
+    end
+  end
 
   def access_token_valid?
     access_token_ciphertext.present? && access_token_expires_at > EXPIRY_MARGIN.from_now

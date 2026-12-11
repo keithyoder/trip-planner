@@ -12,6 +12,8 @@
       - else
         p = t('spotify.status_on', date: l(@connection.expires_at.to_date, format: :long))
 
+      p = t('spotify.queue_note')
+
       - if Spotify::Client.configured?
         .d-flex.flex-wrap.gap-2
           / A full page load: the next stop is Spotify's own site.

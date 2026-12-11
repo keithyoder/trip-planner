@@ -477,6 +477,17 @@ es:
     failed: "El inicio de sesión con Google falló o fue cancelado."
     sign_out: "Cerrar sesión"
   follow:
+    songs:
+      heading: "Pon una canción en nuestra cola"
+      placeholder: "Canción o artista"
+      search: "Buscar"
+      add: "Añadir"
+      none: "No se encontraron canciones."
+      from_spotify: "Resultados de Spotify"
+      queued: "Añadida a la cola: %{title}"
+      no_device: "Ahora no suena nada en el coche. Inténtalo más tarde."
+      failed: "No funcionó. Inténtalo más tarde."
+      too_many: "Es mucho de golpe. Espera unos minutos."
     now_playing:
       label: "Sonando ahora en Spotify"
       listen: "Escuchar en Spotify"
@@ -610,6 +621,7 @@ es:
     hint: "Usa la cuenta de Google a la que llegó tu invitación."
     error_title: "No pudimos iniciar tu sesión."
   spotify:
+    queue_note: "Quienes siguen el viaje pueden añadir canciones a tu cola. Solo funciona con un inicio de sesión hecho después de crearse la cola."
     title: "Spotify"
     subtitle: "Muestra en la página de seguimiento la canción que estás escuchando"
     connect: "Conectar Spotify"

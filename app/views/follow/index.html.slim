@@ -17,6 +17,9 @@ main.main.wrap#dias
       .now
         = link_to t('follow.live_dashboard'), dashboard_path, class: 'btn btn-primary btn-sm', data: { turbo: false }
 
+  - if @songs_open
+    = render template: 'follow/songs/show'
+
   section.group aria-label=t('follow.title')
     - if @days.earlier
       = link_to follow_path(day: @days.earlier), class: 'pager pager-up', rel: 'prev' do

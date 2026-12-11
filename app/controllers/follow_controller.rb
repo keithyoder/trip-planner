@@ -7,6 +7,7 @@ class FollowController < ApplicationController
   layout 'public'
 
   def index
+    @songs_open = SpotifyConnection.current&.needs_reauthorization? == false
     @overview = Landing::Overview.build
     @map = @overview.map
     @days = Follow::Days.new(@overview.trip, today: @overview.today, around: params[:day].presence&.to_i).call
