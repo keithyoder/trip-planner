@@ -71,6 +71,7 @@ Front end: Stimulus controllers, with Leaflet logic kept in a `MapManager` class
 `TelemetrySyncService` (its own systemd unit, `telemetry-sync.service`) consumes RabbitMQ and writes `TelemetryLog` rows (JSONB `data`). It then broadcasts on per-locale ActionCable streams, `dashboard_updates_#{locale}`.
 
 - RabbitMQ messages can arrive **hours late**. `MAX_PROCESSING_DELAY = 2.minutes` discards stale messages so altitude isn't computed against an old P0. Keep that guard.
+- **Bad GPS positions are set aside on arrival** (`Telemetry::GpsFilter`, Pi logs only): fewer than 15 satellites while the OBD reader is answering with the engine off (a parking garage gives a "fix" from reflections; a silent reader rejects nothing), speed over 60 m/s, or altitude outside -100..6500 m. The values move to `data['gps_rejected']`; the rest of the log stays. For stored logs: `bin/rails 'telemetry:reject_bad_gps[2026-12-13]'` (`DRY_RUN=1` first), which also rebuilds that day's trips; restart `telemetry-sync` afterwards, or its cached trips come back.
 - Barometric calibration: the primary calibration only happens while the car is stationary. A moving-window fallback kicks in after 1+ hour of staleness and uses the last 150 rows **ordered by `timestamp`**. Moving-window GPS calibration can look precise and still be systematically wrong because terrain biases the average. Treat it only as a fallback.
 
 ### Background jobs

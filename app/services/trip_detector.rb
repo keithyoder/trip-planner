@@ -219,8 +219,11 @@ class TripDetector # rubocop:disable Metrics/ClassLength
       @current_incomplete_trip = current_trip
       thresholds = thresholds_for(current_trip)
       trip_duration = current_trip[:end_time] - current_trip[:start_time]
+      # Logs with no usable position (a parking garage) can follow the last
+      # moving one for hours; they must not leave us "travelling".
       @currently_travelling = current_trip[:total_distance] > thresholds[:min_trip_distance] \
-        && trip_duration > thresholds[:min_trip_duration]
+        && trip_duration > thresholds[:min_trip_duration] \
+        && logs.last.timestamp - current_trip[:end_time] <= max_stop_duration
     else
       @current_incomplete_trip = nil
       @currently_travelling = false

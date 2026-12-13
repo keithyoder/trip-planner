@@ -100,7 +100,10 @@ module Dashboard
       { value: converted.value.to_f, unit: Units::Distance::UNITS[unit] }
     end
 
+    # nil without a position, so the map keeps the car where it last was.
     def gps_data
+      return unless log.data['gps_latitude'] && log.data['gps_longitude']
+
       altitude = localized_altitude(log.data['gps_altitude']&.to_f)
 
       {
