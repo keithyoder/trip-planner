@@ -26,6 +26,14 @@ class DashboardTopBarTest < ActionDispatch::IntegrationTest
     assert_operator Rails.public_path.join('apple-touch-icon.png').size, :>, 0
   end
 
+  test 'everyone gets the keep-screen-on switch' do
+    sign_in users(:watcher)
+    get dashboard_path
+
+    assert_select '#wake-lock[hidden] button[aria-pressed=false][aria-label=?]', 'Keep screen on'
+    assert_select '.translation_missing', 0
+  end
+
   test 'a viewer gets no link to the planner' do
     sign_in users(:watcher)
     get dashboard_path

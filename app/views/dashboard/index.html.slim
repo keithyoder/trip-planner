@@ -10,6 +10,12 @@ meta name="app-locale" content=I18n.locale
   / Fuel gauge, top left. Hidden until its first load.
   details#fuel-gauge hidden=true data-controller="fuel-gauge" data-fuel-gauge-url-value=dashboard_fuel_path
 
+  / Keep-screen-on switch, above the zoom buttons. Shown only where the browser can do it.
+  #wake-lock hidden=true data-controller="wake-lock" data-wake-lock-refused-value=t('dashboard.wake_lock.refused')
+    span role="status" data-wake-lock-target="note"
+    button type="button" data-wake-lock-target="button" data-action="wake-lock#toggle" aria-pressed="false" title=t('dashboard.wake_lock.keep') aria-label=t('dashboard.wake_lock.keep')
+      i.bi.bi-sun aria-hidden="true"
+
   / Left side widgets partial (no initial data)
   = render 'left_widgets'
 
