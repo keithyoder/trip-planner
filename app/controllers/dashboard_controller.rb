@@ -33,7 +33,8 @@ class DashboardController < ApplicationController
 
         todays_trip_logs = TripLog.today.recent.to_a
         summary = TripLog.summary_for(todays_trip_logs)
-        fuel_used = TelemetryLog.total_fuel_used(todays_trip_logs)
+        today = Time.find_zone(TelemetryLog.current_timezone).now
+        fuel_used = TelemetryLog.total_fuel_used(today.all_day)
         summary_presenter = TripLogs::DaySummaryPresenter.new(summary, fuel_used)
 
         data[:todays_trips] = {
