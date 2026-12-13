@@ -1,5 +1,6 @@
 import consumer from "./consumer"
 import { addTileLayer } from "../utils/tile_layer"
+import { followCar, tripLine } from "../utils/live_map"
 
 const DISTANCE_UNIT = document.querySelector('meta[name="distance-unit"]')?.content || 'km'
 
@@ -558,13 +559,7 @@ function initializeDashboard() {
           window.currentMarker.setLatLng([gps.lat, gps.lon])
         }
         
-        // Only update view if we have a reasonable zoom level already
-        const currentZoom = window.dashboardMap.getZoom()
-        if (currentZoom < 10) {
-          window.dashboardMap.setView([gps.lat, gps.lon], 16)
-        } else {
-          window.dashboardMap.setView([gps.lat, gps.lon], currentZoom)
-        }
+        followCar(window.dashboardMap, [gps.lat, gps.lon])
       },
 
       rotateCarIcon(heading) {
@@ -597,14 +592,10 @@ function initializeDashboard() {
           return
         }
 
-        if (window.currentTripPolyline) {
-          window.currentTripPolyline.setLatLngs(window.currentTripPoints)
+        if (window.currentTripPolyline && window.dashboardMap.hasLayer(window.currentTripPolyline)) {
+          window.currentTripPolyline.invoke('setLatLngs', window.currentTripPoints)
         } else {
-          window.currentTripPolyline = L.polyline(window.currentTripPoints, {
-            color: '#0066ff',
-            weight: 4,
-            opacity: 0.7
-          }).addTo(window.dashboardMap)
+          window.currentTripPolyline = tripLine(window.currentTripPoints, 'current').addTo(window.dashboardMap)
         }
       },
 
@@ -630,12 +621,7 @@ function initializeDashboard() {
             return
           }
           
-          // Create polyline for this trip with a different color than current trip
-          const tripPolyline = L.polyline(trip.coordinates, {
-            color: '#28a745', // Green for completed trips
-            weight: 3,
-            opacity: 0.6
-          })
+          const tripPolyline = tripLine(trip.coordinates, 'earlier')
           
           // Add popup with trip info
           const popupContent = `
@@ -656,6 +642,9 @@ function initializeDashboard() {
           tripPolyline.bindPopup(popupContent)
           window.completedTripsLayer.addLayer(tripPolyline)
         })
+        
+        // The drive under way stays on top of the earlier ones.
+        window.currentTripPolyline?.invoke('bringToFront')
         
         console.log(`✅ Plotted ${trips.length} completed trip(s)`)
       },

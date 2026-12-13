@@ -34,6 +34,20 @@ class TelemetryGpsCleanupTest < ActiveSupport::TestCase
     assert_equal 120, TelemetryLog.with_gps.count
   end
 
+  test 'does not save an untouched trip a second time' do
+    later = Array.new(60) { |i| row(500 + i, -8.0 - (i * 0.0009), rpm: 1500, satellites: 22) }
+    TelemetryLog.insert_all!(later)
+    TripDetector.new.detect_and_save_trips(start_date: @start.beginning_of_day, end_date: @start.end_of_day,
+                                           use_cache: false)
+    untouched = TripLog.order(:start_time).last
+    # As the live service sometimes has it: a second off what a rebuild finds.
+    untouched.update_columns(start_time: untouched.start_time - 1)
+
+    cleanup.call
+
+    assert_equal 2, TripLog.count
+  end
+
   test 'sets the junk aside and rebuilds the trip without it' do
     assert_operator TripLog.first.distance_km, :>, 60
 

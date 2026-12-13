@@ -86,6 +86,10 @@ es:
     changed: "Idioma cambiado exitosamente"
     invalid: "Idioma no válido seleccionado"
   dashboard:
+    recenter: "Volver a la posición actual"
+    wake_lock:
+      keep: "Mantener la pantalla encendida"
+      refused: "El teléfono no dejó la pantalla encendida"
     engine:
       title: "Motor"
       engine_off: "Motor apagado"

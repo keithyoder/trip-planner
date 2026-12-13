@@ -43,6 +43,9 @@ application.register("routes", RoutesController)
 import TripLogsController from "./trip_logs_controller"
 application.register("trip-logs", TripLogsController)
 
+import WakeLockController from "./wake_lock_controller"
+application.register("wake-lock", WakeLockController)
+
 import WaypointNotesController from "./waypoint_notes_controller"
 application.register("waypoint-notes", WaypointNotesController)
 

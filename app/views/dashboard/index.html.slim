@@ -10,6 +10,16 @@ meta name="app-locale" content=I18n.locale
   / Fuel gauge, top left. Hidden until its first load.
   details#fuel-gauge hidden=true data-controller="fuel-gauge" data-fuel-gauge-url-value=dashboard_fuel_path
 
+  / Back to the car. Shown once the map has been moved away from it.
+  button#recenter type="button" hidden=true title=t('dashboard.recenter') aria-label=t('dashboard.recenter')
+    i.bi.bi-crosshair aria-hidden="true"
+
+  / Keep-screen-on switch, above the zoom buttons. Shown only where the browser can do it.
+  #wake-lock hidden=true data-controller="wake-lock" data-wake-lock-refused-value=t('dashboard.wake_lock.refused')
+    span role="status" data-wake-lock-target="note"
+    button type="button" data-wake-lock-target="button" data-action="wake-lock#toggle" aria-pressed="false" title=t('dashboard.wake_lock.keep') aria-label=t('dashboard.wake_lock.keep')
+      i.bi.bi-sun aria-hidden="true"
+
   / Left side widgets partial (no initial data)
   = render 'left_widgets'
 
@@ -106,9 +116,6 @@ javascript:
       
       var gps = data.gps;
       
-      // Update map view to current location
-      window.dashboardMap.setView([gps.lat, gps.lon], 17);
-      
       // Create/update current location marker
       if (!window.currentMarker) {
         const carIcon = L.divIcon({
@@ -133,6 +140,9 @@ javascript:
         window.currentMarker.setLatLng([gps.lat, gps.lon]);
       }
       
+      // Centre on it, unless the viewer has moved the map (utils/live_map.js)
+      window.followCar(window.dashboardMap, [gps.lat, gps.lon]);
+
       // Store current heading
       window.currentHeading = gps.heading || 0;
       
