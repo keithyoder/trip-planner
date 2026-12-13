@@ -20,12 +20,25 @@ module Telemetry
       TelemetryLog.transaction do
         rejected.each { |log| log.update!(data: GpsFilter.apply(log.data, at: log.timestamp)) }
         stale.each(&:destroy!)
-        rebuilt = TripDetector.new.detect_and_save_trips(start_date: @day.begin, end_date: @day.end, use_cache: false)
-        Result.new(logs: rejected.size, removed_trips: stale, trips: rebuilt)
+        Result.new(logs: rejected.size, removed_trips: stale, trips: rebuild)
       end
     end
 
     private
+
+    # Saves only what fills the holes. The detector can start an untouched trip a
+    # second away from where the live service did, and as start_time is what tells
+    # trips apart, saving it again would give the day that drive twice.
+    def rebuild
+      kept = TripLog.where(start_time: @day).to_a
+      detector = TripDetector.new
+      found = detector.detect_trips(start_date: @day.begin, end_date: @day.end, use_cache: false)
+      detector.save_trips(found.reject { |trip| kept.any? { |other| overlap?(trip, other) } })
+    end
+
+    def overlap?(trip, other)
+      trip[:start_time] <= other.end_time && trip[:end_time] >= other.start_time
+    end
 
     def rejected_logs
       TelemetryLog.from_pi.with_gps.where(timestamp: @day).order(:timestamp)
