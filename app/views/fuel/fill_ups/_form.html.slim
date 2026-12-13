@@ -1,0 +1,31 @@
+= form_with model: fill_up do |form|
+  - if fill_up.errors.any?
+    .alert.alert-danger role="alert"
+      ul.mb-0
+        - fill_up.errors.full_messages.each do |message|
+          li = message
+
+  .mb-3
+    = form.label :litres, class: 'form-label fw-semibold'
+    / A text field: a number field refuses the decimal comma.
+    = form.text_field :litres, class: 'form-control form-control-lg', inputmode: 'decimal', autocomplete: 'off', required: true, autofocus: fill_up.new_record?
+
+  .mb-3
+    span.form-label.fw-semibold.d-block = Fuel::FillUp.human_attribute_name(:fuel_type)
+    .btn-group.w-100 role="group" aria-label=Fuel::FillUp.human_attribute_name(:fuel_type)
+      - Fuel::FillUp.fuel_types.each_key do |type|
+        = form.radio_button :fuel_type, type, class: 'btn-check'
+        = form.label :fuel_type, t("fuel.types.#{type}"), value: type, class: 'btn btn-outline-secondary btn-lg'
+
+  .form-check.form-switch.mb-3.fs-5
+    = form.check_box :full_tank, class: 'form-check-input', role: 'switch'
+    = form.label :full_tank, class: 'form-check-label'
+    .form-text = t('fuel.fill_ups.form.full_tank_help')
+
+  .mb-4
+    = form.label :filled_at, class: 'form-label fw-semibold'
+    = form.datetime_local_field :filled_at, class: 'form-control form-control-lg', include_seconds: false, required: true
+
+  .d-flex.gap-2
+    = form.submit t('fuel.fill_ups.form.save'), class: 'btn btn-primary btn-lg px-4'
+    = link_to t('common.cancel'), fuel_fill_ups_path, class: 'btn btn-outline-secondary btn-lg px-4'

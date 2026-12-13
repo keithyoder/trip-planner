@@ -2,6 +2,9 @@ doctype html
 html
   head
     meta name="viewport" content="width=device-width,initial-scale=1"
+    title = t('landing.brand')
+    = favicon_link_tag 'landing/avatar-128.png', type: 'image/png'
+    = render 'shared/home_screen_icon'
     = csrf_meta_tags
     = csp_meta_tag
     

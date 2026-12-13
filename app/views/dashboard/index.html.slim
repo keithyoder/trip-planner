@@ -7,6 +7,9 @@ meta name="app-locale" content=I18n.locale
   
   / Top left header overlay
   
+  / Fuel gauge, top left. Hidden until its first load.
+  details#fuel-gauge hidden=true data-controller="fuel-gauge" data-fuel-gauge-url-value=dashboard_fuel_path
+
   / Left side widgets partial (no initial data)
   = render 'left_widgets'
 

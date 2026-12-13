@@ -28,9 +28,26 @@ body {
   color: #f4efe6;
 }
 
+.dashboard-bar-brand,
+.dashboard-bar-brand:hover {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: #f4efe6;
+  text-decoration: none;
+}
+
 .dashboard-bar-brand img {
   display: block;
+}
+
+.dashboard-bar-mark {
   border-radius: 50%;
+}
+
+.dashboard-bar-title {
+  display: none;
 }
 
 .dashboard-bar-nav {
@@ -83,6 +100,229 @@ body {
 
 .dashboard-bar .dashboard-bar-out {
   font-size: 1.1rem;
+}
+
+/* A phone has room for the name or the link labels, not both: the links keep
+   their icons, and their labels stay readable to screen readers. */
+@media (max-width: 700px) {
+  .dashboard-bar {
+    gap: 6px;
+  }
+
+  .dashboard-bar-brand {
+    gap: 6px;
+  }
+
+  .dashboard-bar-wordmark {
+    display: none !important;
+  }
+
+  .dashboard-bar-title {
+    display: block;
+    max-width: 90px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .dashboard-bar-nav {
+    gap: 0;
+  }
+
+  .dashboard-bar-link,
+  .dashboard-bar-link:hover {
+    justify-content: center;
+    min-width: 34px;
+    padding: 0;
+    font-size: 1.1rem;
+  }
+
+  .dashboard-bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* Very narrow phones keep just the mark. */
+@media (max-width: 359px) {
+  .dashboard-bar-title {
+    display: none;
+  }
+}
+
+/* Fuel gauge - top left: a chip that opens into the full card */
+#fuel-gauge {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 1000;
+  color: #1c1c1e;
+
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .fuel-chip,
+  .fuel-card,
+  .fuel-add {
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  }
+
+  .fuel-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 124px;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    border-radius: 16px;
+
+    strong {
+      font-size: 15px;
+    }
+  }
+
+  .fuel-chip-body {
+    flex: 1;
+  }
+
+  .fuel-bar {
+    height: 6px;
+    margin-top: 3px;
+    border-radius: 3px;
+    background: #e3e3e6;
+
+    span {
+      display: block;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--fuel-color);
+    }
+  }
+
+  .fuel-card,
+  &[open] .fuel-chip {
+    display: none;
+  }
+
+  &[open] .fuel-card {
+    display: block;
+  }
+
+  .fuel-green { --fuel-color: #1e7d34; }
+  .fuel-amber { --fuel-color: #b36b00; }
+  .fuel-red { --fuel-color: #c62828; }
+  .fuel-grey { --fuel-color: #8e8e93; }
+
+  i.bi-fuel-pump-fill {
+    color: var(--fuel-color);
+  }
+
+  .fuel-card {
+    width: 176px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .fuel-dial {
+    position: relative;
+    height: 84px;
+
+    svg {
+      width: 150px;
+      height: 84px;
+    }
+
+    path {
+      fill: none;
+      stroke-width: 12;
+      stroke-linecap: round;
+    }
+
+    .fuel-track { stroke: #e3e3e6; }
+    .fuel-level { stroke: var(--fuel-color); }
+  }
+
+  .fuel-centre {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    strong {
+      font-size: 20px;
+      line-height: 24px;
+    }
+
+    span {
+      font-size: 11px;
+      color: #5c5c61;
+    }
+  }
+
+  .fuel-figures {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e3e3e6;
+
+    div + div {
+      border-left: 1px solid #e3e3e6;
+    }
+
+    strong {
+      display: block;
+      font-size: 19px;
+      line-height: 22px;
+    }
+
+    span {
+      display: block;
+      padding: 0 2px;
+      font-size: 10px;
+      line-height: 13px;
+      color: #5c5c61;
+    }
+  }
+
+  .fuel-note {
+    margin: 6px 0 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: #5c5c61;
+  }
+
+  .fuel-add {
+    display: none;
+    margin-top: 8px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 12px;
+    color: #1c1c1e;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  &[open] .fuel-add {
+    display: flex;
+  }
 }
 
 /* Header - positioned top left */
@@ -716,6 +956,11 @@ body {
 
 /* Mobile Responsive */
 @media (max-width: 768px) {
+  #fuel-gauge {
+    top: 10px;
+    left: 10px;
+  }
+
   .dashboard-header {
     top: 10px;
     left: 10px;

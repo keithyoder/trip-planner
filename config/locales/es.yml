@@ -86,6 +86,14 @@ es:
     changed: "Idioma cambiado exitosamente"
     invalid: "Idioma no válido seleccionado"
   dashboard:
+    fuel:
+      title: "Combustible"
+      range: "≈ %{distance} restantes"
+      no_full_tank: "aún sin tanque lleno"
+      recent: "%{unit} · últimos %{distance}"
+      since_fill: "%{unit} desde repostar"
+      refuel: "Reposta ya"
+      as_of: "Datos de %{time}"
     top_bar:
       trip: "Viaje"
     status:
@@ -659,6 +667,7 @@ es:
       more: "Más"
       waypoints: "Puntos"
       budget: "Presupuesto"
+      fuel: "Repostajes"
       currencies: "Monedas"
       live: "Panel en vivo"
       all_trips: "Todos los viajes"
@@ -697,3 +706,44 @@ es:
       distance: "Distancia"
       avg_speed: "Velocidad media"
       max_speed: "Velocidad máxima"
+  activerecord:
+    models:
+      fuel/fill_up: "Repostaje"
+    attributes:
+      fuel/fill_up:
+        filled_at: "Fecha y hora"
+        litres: "Litros"
+        fuel_type: "Combustible"
+        full_tank: "Llené el tanque"
+    errors:
+      models:
+        fuel/fill_up:
+          attributes:
+            filled_at:
+              in_future: "no puede estar en el futuro"
+  fuel:
+    types:
+      gasoline: "Gasolina"
+      ethanol: "Etanol"
+    fill_ups:
+      index:
+        title: "Repostajes"
+        add: "Nuevo repostaje"
+        empty: "Todavía no hay repostajes registrados."
+        full: "Tanque lleno"
+        partial: "Parcial"
+      new:
+        title: "Nuevo repostaje"
+      edit:
+        title: "Editar repostaje"
+        delete: "Eliminar"
+        confirm_delete: "¿Eliminar este repostaje?"
+      form:
+        save: "Guardar"
+        full_tank_help: "Cargado hasta que paró el surtidor. El indicador de combustible cuenta desde el último tanque lleno."
+      create:
+        saved: "Repostaje guardado."
+      update:
+        saved: "Repostaje guardado."
+      destroy:
+        deleted: "Repostaje eliminado."

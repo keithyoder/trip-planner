@@ -86,6 +86,14 @@ en:
     changed: "Language changed successfully"
     invalid: "Invalid language selected"
   dashboard:
+    fuel:
+      title: "Fuel"
+      range: "≈ %{distance} left"
+      no_full_tank: "no full tank yet"
+      recent: "%{unit} · last %{distance}"
+      since_fill: "%{unit} since fill"
+      refuel: "Refuel now"
+      as_of: "As of %{time}"
     top_bar:
       trip: "Trip"
     status:
@@ -663,6 +671,7 @@ en:
       more: "More"
       waypoints: "Waypoints"
       budget: "Budget"
+      fuel: "Fuel log"
       currencies: "Currencies"
       live: "Live dashboard"
       all_trips: "All trips"
@@ -701,3 +710,44 @@ en:
       distance: "Distance"
       avg_speed: "Average speed"
       max_speed: "Max speed"
+  activerecord:
+    models:
+      fuel/fill_up: "Fill-up"
+    attributes:
+      fuel/fill_up:
+        filled_at: "Date and time"
+        litres: "Litres"
+        fuel_type: "Fuel"
+        full_tank: "Filled to full"
+    errors:
+      models:
+        fuel/fill_up:
+          attributes:
+            filled_at:
+              in_future: "can't be in the future"
+  fuel:
+    types:
+      gasoline: "Gasoline"
+      ethanol: "Ethanol"
+    fill_ups:
+      index:
+        title: "Fuel log"
+        add: "Add fill-up"
+        empty: "No fill-ups logged yet."
+        full: "Full tank"
+        partial: "Partial"
+      new:
+        title: "New fill-up"
+      edit:
+        title: "Edit fill-up"
+        delete: "Delete"
+        confirm_delete: "Delete this fill-up?"
+      form:
+        save: "Save"
+        full_tank_help: "Filled until the pump stopped. The fuel gauge counts down from the last full tank."
+      create:
+        saved: "Fill-up saved."
+      update:
+        saved: "Fill-up saved."
+      destroy:
+        deleted: "Fill-up deleted."

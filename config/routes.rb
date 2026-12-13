@@ -12,6 +12,7 @@ Rails.application.routes.draw do # rubocop:disable Metrics/BlockLength
   post '/locale/:locale', to: 'locales#update', as: :locale
   get 'routes/new'
   get 'dashboard', to: 'dashboard#index'
+  get 'dashboard/fuel', to: 'dashboard#fuel', as: :dashboard_fuel
   # The read-only side: what viewers (non-admins) see after signing in.
   get 'follow', to: 'follow#index'
   get 'follow/routes/:id', to: 'follow/routes#show', as: :follow_route
@@ -22,6 +23,10 @@ Rails.application.routes.draw do # rubocop:disable Metrics/BlockLength
   # The one Spotify sign-in behind "now playing" (admin only).
   resource :spotify_connection, path: 'spotify', only: %i[show create destroy]
   get 'spotify/callback', to: 'spotify_connections#callback', as: :spotify_callback
+
+  namespace :fuel do
+    resources :fill_ups, except: :show
+  end
 
   resources :trip_logs, only: %i[index show] do
     collection do
