@@ -36,6 +36,7 @@ module Dashboard
         device: log.data['device'],
         transport_mode: log.data['ios_activity'],
         situation: situation,
+        engine_on: TelemetryLog.engine_running?(at: log.timestamp),
         weather: weather_data,
         timestamp: log.timestamp.iso8601
       }

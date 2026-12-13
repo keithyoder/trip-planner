@@ -155,7 +155,7 @@ Every admin page uses `layouts/application`: `planner/_header` on wide screens, 
 
 ### Public pages (landing and login)
 
-`/` and `/login` use `layouts/public` and `public.scss`: no Bootstrap, only the brand tokens and self-hosted Poppins. (The `welcome` layout is now only the dashboard's.) They use the app's own `locale` cookie; the PT | EN buttons post to `LocalesController`, and `?lang=` sets the cookie then redirects to the clean URL. Strings are `landing.*` and `login.*` in en/pt/es.
+`/` and `/login` use `layouts/public` and `public.scss`: no Bootstrap, only the brand tokens and self-hosted Poppins. (The `welcome` layout is now only the dashboard's: the map plus `dashboard/_top_bar`, the way back to `/follow` or, for admins, the trip, with language and sign-out. The bar's height is `--dashboard-bar-height`; anything `position: fixed` there must start below it.) They use the app's own `locale` cookie; the PT | EN buttons post to `LocalesController`, and `?lang=` sets the cookie then redirects to the clean URL. Strings are `landing.*` and `login.*` in en/pt/es.
 
 - Everything on the landing page is computed on the server by `Landing::Overview`. **"Back home" is the trip's `completed` status**, set by hand; there is never a fixed return date. Days are counted in `America/Recife`. The trip shown is `Landing::CurrentTrip` (in progress, else next planned, else latest started).
 - Km driven comes from `trip_logs` since the trip's start date (`TripLog` has no `trip_id`); planned km is the sum of the real route legs.

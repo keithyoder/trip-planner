@@ -1,0 +1,26 @@
+# frozen_string_literal: true
+
+require 'test_helper'
+
+# The live view's bar: the way back depends on who is looking.
+class DashboardTopBarTest < ActionDispatch::IntegrationTest
+  setup { cookies[:locale] = 'en' }
+
+  test 'an admin can go to the days or to the trip, and change language' do
+    sign_in users(:keith)
+    get dashboard_path
+
+    assert_select '.dashboard-bar a[href=?]', follow_path, /Days/
+    assert_select '.dashboard-bar a[href=?]', trip_path(Landing::CurrentTrip.find), /Trip/
+    assert_select '.dashboard-bar-lang button', 3
+    assert_select '.dashboard-bar-lang button[aria-pressed=true]', 'EN'
+  end
+
+  test 'a viewer gets no link to the planner' do
+    sign_in users(:watcher)
+    get dashboard_path
+
+    assert_select '.dashboard-bar a[href=?]', follow_path
+    assert_select '.dashboard-bar a[href^="/trips"]', 0
+  end
+end

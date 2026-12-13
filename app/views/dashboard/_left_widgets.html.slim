@@ -1,9 +1,10 @@
 / Left side widgets
 #dashboard-widgets-left
-  #travelling-status.mb-3
+  - labels = t('dashboard.status')
+  #travelling-status.mb-3 data-labels=labels.merge(automotive: labels[:driving]).to_json
     .badge.bg-warning.text-dark.w-100.py-2
       i.bi.bi-exclamation-triangle.me-1
-      | Not Connected
+      = labels[:not_connected]
 
   / Odometer widget
   .widget.odometer-widget

@@ -51,7 +51,28 @@ export default class extends Controller {
       `)
     })
 
-    this.mapManager.fitPolylineBounds()
+    if (tripLogs.length > 0) {
+      this.mapManager.fitPolylineBounds()
+    } else {
+      this.showParkedCar()
+    }
+  }
+
+  // A day without a drive: the map goes to the car, or to its stops when we have
+  // no position for it, rather than staying on the empty ocean at 0,0.
+  showParkedCar() {
+    const data = this.containerTarget.dataset.parkedCar
+    if (!data) {
+      this.mapManager.fitAllBounds()
+      return
+    }
+
+    const car = JSON.parse(data)
+    const icon = L.icon({ iconUrl: this.containerTarget.dataset.carIcon, iconSize: [40, 40], iconAnchor: [20, 20] })
+    const label = document.createElement('div')
+    label.textContent = car.label
+    this.mapManager.addMarker(car.lat, car.lon, { icon, alt: car.label }).bindPopup(label).openPopup()
+    this.mapManager.setView(car.lat, car.lon, 15)
   }
 
   // Hovering a trip shows what was recorded at that point: the time, speed, how we were

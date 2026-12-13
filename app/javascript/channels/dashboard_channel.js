@@ -183,6 +183,7 @@ function initializeDashboard() {
         
         // "automotive" from the phone is a taxi or our car; the server tells which.
         const mode = data.situation === 'taxi' ? 'taxi' : data.transport_mode
+        window.engineOn = data.engine_on
         this.updateTravellingStatus(data.travelling, mode)
         this.updateMarkerMode(data)
         this.updateOdometer(data.distance || 0)
@@ -279,29 +280,29 @@ function initializeDashboard() {
           return
         }
 
-        badge.classList.remove('bg-success', 'bg-secondary', 'bg-warning', 'text-dark', 'text-white')
+        badge.classList.remove('bg-success', 'bg-primary', 'bg-secondary', 'bg-warning', 'text-dark', 'text-white')
 
         const isStale = window.lastTelemetryUpdate &&
                       (Date.now() - window.lastTelemetryUpdate) > 5 * 60 * 1000
 
-        const MODE_LABELS = { automotive: 'Driving', driving: 'Driving', taxi: 'Taxi', walking: 'Walking', running: 'Running', cycling: 'Cycling' }
+        // The view carries the badge's words in the page's language.
+        const LABELS = JSON.parse(statusElement.dataset.labels)
         const MODE_ICONS  = { automotive: 'bi-car-front', driving: 'bi-car-front', taxi: 'bi-taxi-front', walking: 'bi-person-walking', running: 'bi-person-running', cycling: 'bi-bicycle' }
+        const show = (classes, icon, label) => {
+          badge.classList.add(...classes)
+          badge.innerHTML = `<i class="bi ${icon} me-1"></i>${label}`
+        }
 
         if (isTravelling) {
-          badge.classList.add('bg-success', 'text-white')
           const mode = transportMode || 'driving'
-          const label = MODE_LABELS[mode] || (mode.charAt(0).toUpperCase() + mode.slice(1))
-          const icon = MODE_ICONS[mode] || 'bi-car-front'
-          badge.innerHTML = `<i class="bi ${icon} me-1"></i>${label}`
-          console.log(`✅ Status: ${label}`)
+          const label = LABELS[mode] || (mode.charAt(0).toUpperCase() + mode.slice(1))
+          show(['bg-success', 'text-white'], MODE_ICONS[mode] || 'bi-car-front', label)
         } else if (isStale || !window.lastTelemetryUpdate) {
-          badge.classList.add('bg-warning', 'text-dark')
-          badge.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>Not Connected'
-          console.log("⚠️ Status: Not Connected")
+          show(['bg-warning', 'text-dark'], 'bi-exclamation-triangle', LABELS.not_connected)
+        } else if (window.engineOn) {
+          show(['bg-primary', 'text-white'], 'bi-car-front-fill', LABELS.idling)
         } else {
-          badge.classList.add('bg-secondary', 'text-white')
-          badge.innerHTML = '<i class="bi bi-p-circle me-1"></i>Stationary'
-          console.log("🅿️ Status: Stationary")
+          show(['bg-secondary', 'text-white'], 'bi-p-circle', LABELS.parked)
         }
       },
 
