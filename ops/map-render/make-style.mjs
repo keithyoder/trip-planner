@@ -24,6 +24,8 @@ if (!['base', 'labels', 'web'].includes(part)) throw new Error('Say which part o
 // "web" starts the same; change it here without touching the printed maps.
 //   labelScale: multiplies every label's text size
 //   roadScale:  multiplies the width of the roads (not tracks or ferries) and their dark edges
+//   borderScale: [zoom, factor] pairs that multiply the width of country and state borders
+//               and their tint, for zooms no printed map is drawn at
 //   colors:     replaces entries of the colour table below
 // Web: the trip log draws coloured tracks (blue, orange, purple, red) over the roads, so
 // the roads are thinner and washed out; saturated orange and red ones hid the tracks.
@@ -32,6 +34,8 @@ const TUNING = {
   print: {},
   web: {
     roadScale: 0.6,
+    // Thinned when a whole country or the continent is on screen; full width from zoom 8.
+    borderScale: [[3, 0.25], [5, 0.45], [8, 1]],
     colors: {
       mainRoad: '#e8b3a8',
       mainRoadEdge: '#b58a80',
@@ -380,10 +384,16 @@ function scaled(value, factor) {
   return value;
 }
 
+const isBorder = (item) => item.type === 'line' && /^(country|state)-border(-tint)?$/.test(item.id);
 const isRoad = (item) => item.type === 'line' && item['source-layer'] === 'roads' && /-road(-edge)?$/.test(item.id);
 for (const item of style.layers) {
   if (tuning.labelScale !== 1 && item.type === 'symbol') {
     item.layout['text-size'] = scaled(item.layout['text-size'], tuning.labelScale);
+  }
+  if (tuning.borderScale && isBorder(item)) {
+    const width = item.paint['line-width'];
+    item.paint['line-width'] = ['interpolate', ['linear'], ['zoom'],
+      ...tuning.borderScale.flatMap(([zoom, factor]) => [zoom, width * factor])];
   }
   if (tuning.roadScale !== 1 && isRoad(item)) {
     item.paint['line-width'] = scaled(item.paint['line-width'], tuning.roadScale);

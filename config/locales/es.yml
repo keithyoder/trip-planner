@@ -86,6 +86,14 @@ es:
     changed: "Idioma cambiado exitosamente"
     invalid: "Idioma no válido seleccionado"
   dashboard:
+    engine:
+      title: "Motor"
+      engine_off: "Motor apagado"
+      no_data: "Sin datos recientes"
+      coolant: "Refrigerante"
+      battery: "Batería"
+      rpm: "RPM"
+      load: "Carga"
     fuel:
       title: "Combustible"
       range: "≈ %{distance} restantes"

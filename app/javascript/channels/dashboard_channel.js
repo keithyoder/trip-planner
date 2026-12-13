@@ -202,6 +202,8 @@ function initializeDashboard() {
           this.updateGPSWidget(data.gps)
         }
         
+        this.updateEnginePanel(data.engine, data.timestamp)
+
         if (data.weather) {
           this.updateWeatherWidget(data.weather)
         }
@@ -395,6 +397,36 @@ function initializeDashboard() {
         if (elements.lon) elements.lon.textContent = gps.lon.toFixed(5)
         if (elements.alt) elements.alt.textContent = `${formatNumber(Math.round(gps.altitude || 0))} ${gps.altitude_unit || 'm'}`
         if (elements.satellites) elements.satellites.textContent = gps.satellites || 0
+      },
+
+      // Readings only while the engine runs. They are blanked after two minutes
+      // of silence, so an old temperature never passes for the current one.
+      updateEnginePanel(engine, timestamp) {
+        const panel = document.getElementById('engine-panel')
+        if (!panel) return
+
+        clearTimeout(this.engineTimeout)
+        const age = Date.now() - new Date(timestamp).getTime()
+        const stale = !(age < 2 * 60 * 1000)
+
+        panel.classList.toggle('is-off', stale || !engine)
+        panel.querySelector('.engine-status').textContent = stale ? panel.dataset.noData : panel.dataset.off
+        if (stale || !engine) return
+
+        const set = (name, text, level) => {
+          const tile = panel.querySelector(`[data-engine="${name}"]`)
+          tile.querySelector('.engine-value').textContent = text
+          tile.dataset.level = level || 'normal'
+        }
+        const number = (value) => (value === null || value === undefined ? '--' : formatNumber(value))
+
+        set('coolant', engine.coolant ? `${number(engine.coolant.value)} ${engine.coolant.unit}` : '--', engine.coolant?.level)
+        set('battery', engine.battery ? `${number(engine.battery.value)} V` : '--', engine.battery?.low ? 'hot' : 'normal')
+        set('rpm', number(engine.rpm))
+        set('load', engine.load === null ? '--' : `${number(engine.load)}%`)
+        panel.querySelector('.engine-bar span').style.width = `${Math.min(engine.load || 0, 100)}%`
+
+        this.engineTimeout = setTimeout(() => this.updateEnginePanel(null, 0), 2 * 60 * 1000 - Math.max(age, 0))
       },
 
       updateWeatherWidget(weather) {

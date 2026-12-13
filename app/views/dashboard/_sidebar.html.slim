@@ -1,6 +1,25 @@
 / Right side weather sidebar
 #weather-sidebar
   .sidebar-content
+    / Engine readings. Filled in by updateEnginePanel.
+    #engine-panel.is-off data-off=t('dashboard.engine.engine_off') data-no-data=t('dashboard.engine.no_data')
+      .widget-label-small = t('dashboard.engine.title')
+      p.engine-status = t('dashboard.engine.no_data')
+      .engine-grid
+        .widget.engine-tile data-engine="coolant"
+          .engine-value --
+          .widget-label-small = t('dashboard.engine.coolant')
+        .widget.engine-tile data-engine="battery"
+          .engine-value --
+          .widget-label-small = t('dashboard.engine.battery')
+        .widget.engine-tile data-engine="rpm"
+          .engine-value --
+          .widget-label-small = t('dashboard.engine.rpm')
+        .widget.engine-tile data-engine="load"
+          .engine-value --
+          .engine-bar: span
+          .widget-label-small = t('dashboard.engine.load')
+
     / Temperature widget
     .widget.widget-horizontal
       .widget-icon-small
