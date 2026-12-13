@@ -120,8 +120,9 @@ class TelemetrySyncService # rubocop:disable Metrics/ClassLength
   end
 
   def upsert_telemetry_log(document)
-    data = document.except('_id', 'timestamp')
+    # Before anything reads the position: calibration, trips and the live view.
     timestamp = parse_timestamp(document['timestamp'])
+    data = Telemetry::GpsFilter.apply(document.except('_id', 'timestamp'), at: timestamp)
 
     if data['bmp581_pressure'] && (Time.current - timestamp) <= MAX_PROCESSING_DELAY
       data['barometric_altitude'] = BarometricAltitude::Calibrator.altitude_for(data['bmp581_pressure']).round(1)
@@ -192,8 +193,10 @@ class TelemetrySyncService # rubocop:disable Metrics/ClassLength
     log.timestamp >= 10.seconds.ago
   end
 
+  # A log whose position was rejected is still shown, without one: the engine and
+  # the status badge must not go silent because the car is under a roof.
   def valid_gps_data?(log)
-    log.data['gps_latitude'].present?
+    log.data['gps_latitude'].present? || log.data['gps_rejected'].present?
   end
 
   def ensure_trip_detector_initialized
