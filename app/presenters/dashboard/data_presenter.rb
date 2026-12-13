@@ -37,6 +37,7 @@ module Dashboard
         transport_mode: log.data['ios_activity'],
         situation: situation,
         engine_on: TelemetryLog.engine_running?(at: log.timestamp),
+        engine: EnginePanel.new(at: log.timestamp, locale: locale).as_json,
         weather: weather_data,
         timestamp: log.timestamp.iso8601
       }

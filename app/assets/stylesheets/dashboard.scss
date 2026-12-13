@@ -325,6 +325,74 @@ body {
   }
 }
 
+/* Engine readings at the top of the side bar */
+.engine-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+
+#engine-panel .engine-tile {
+  padding: 8px 4px;
+
+  &[data-level="hot"] {
+    background: #ffc107;
+  }
+
+  &[data-level="very_hot"] {
+    background: #c62828;
+
+    .engine-value,
+    .widget-label-small {
+      color: #fff;
+    }
+  }
+
+  &[data-level="hot"] .widget-label-small {
+    color: #212529;
+  }
+}
+
+.engine-value {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #333;
+  white-space: nowrap;
+}
+
+.engine-bar {
+  height: 5px;
+  margin: 3px 8px 0;
+  border-radius: 3px;
+  background: #e3e3e6;
+
+  span {
+    display: block;
+    width: 0;
+    height: 5px;
+    border-radius: 3px;
+    background: #007AFF;
+  }
+}
+
+.engine-status {
+  display: none;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: #666;
+}
+
+#engine-panel.is-off {
+  .engine-status {
+    display: block;
+  }
+
+  .engine-grid {
+    display: none;
+  }
+}
+
 /* Header - positioned top left */
 .dashboard-header {
   position: absolute;

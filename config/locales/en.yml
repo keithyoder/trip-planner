@@ -86,6 +86,14 @@ en:
     changed: "Language changed successfully"
     invalid: "Invalid language selected"
   dashboard:
+    engine:
+      title: "Engine"
+      engine_off: "Engine off"
+      no_data: "No recent data"
+      coolant: "Coolant"
+      battery: "Battery"
+      rpm: "RPM"
+      load: "Load"
     fuel:
       title: "Fuel"
       range: "≈ %{distance} left"
