@@ -5,67 +5,6 @@
 @import "route";
 @import "waypoint_markers";
 
-/* Locale Switcher Styles - Floating Top-Left */
-.locale-switcher-container {
-  position: fixed;
-  top: 15px;
-  left: 15px;
-  z-index: 1000;
-}
-
-.locale-switcher-container .btn-link {
-  text-decoration: none;
-  color: #495057;
-  background-color: white;
-  border: 1px solid #dee2e6;
-  border-radius: 4px;
-  padding: 6px 12px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  transition: all 0.2s ease;
-}
-
-.locale-switcher-container .btn-link:hover {
-  color: #212529;
-  background-color: #f8f9fa;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-}
-
-.locale-switcher-container .dropdown-menu {
-  border-radius: 4px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
-  border: 1px solid #dee2e6;
-  margin-top: 4px;
-}
-
-.locale-switcher-container .dropdown-menu.py-1 .dropdown-item {
-  display: flex;
-  align-items: center;
-}
-
-.locale-switcher-container .dropdown-menu.py-1 .dropdown-item:hover {
-  background-color: #f8f9fa;
-}
-
-/* Style button_to forms to look like dropdown items */
-.locale-switcher-container .dropdown-menu form {
-  margin: 0;
-  padding: 0;
-}
-
-.locale-switcher-container .dropdown-menu button.dropdown-item {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  border: none;
-  background: none;
-}
-
-.locale-switcher-container .dropdown-menu button.dropdown-item:hover {
-  background-color: #f8f9fa;
-}
-
 .collapse-chevron {
   transition: transform 0.2s ease;
 }

@@ -77,10 +77,26 @@ class TripLogsController < ApplicationController
     @trip_logs = TripLog.on_date(@date).order(:start_time).to_a
     @stops = Stop.on_date(@date).recent.to_a
     @summary = TripLog.summary_for(@trip_logs)
-    @fuel_used = TelemetryLog.total_fuel_used(@date.all_day)
-    @presenter = TripLogs::DaySummaryPresenter.new(@summary, @fuel_used)
+    @presenter = TripLogs::DaySummaryPresenter.new(@summary, TelemetryLog.total_fuel_used(@date.all_day))
+    @parked_car = parked_car
     # Inside use_day_timezone, so Time.zone is where we were that day.
     @trip_summaries = @trip_logs.to_h { |log| [log.id, TripLogs::TripSummaryPresenter.new(log).as_json] }
+  end
+
+  # With no drive to draw, the map shows where the car was at the end of the day: its
+  # last fix, however long before. The Pi's only, since a phone may be far from the car.
+  # @return [Hash, nil] nil on a day with drives, or when there is no fix that early
+  def parked_car
+    return if @trip_logs.any?
+
+    log = TelemetryLog.from_pi.with_gps.where(timestamp: ..@date.end_of_day).order(timestamp: :desc).first
+    return unless log
+
+    { lat: log.data['gps_latitude'].to_f, lon: log.data['gps_longitude'].to_f, label: parked_label(log) }
+  end
+
+  def parked_label(log)
+    t('trip_logs.index.last_location', time: l(log.timestamp.in_time_zone, format: :short))
   end
 
   def use_day_timezone(&)

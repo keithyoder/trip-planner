@@ -330,6 +330,15 @@ class TelemetryLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
     }
   end
 
+  # How far back an engine reading still counts. A parked Pi records every 30 s.
+  ENGINE_WINDOW = 60.seconds
+
+  # Tells "stopped with the engine running" from "parked". Asked of the Pi's recent
+  # logs, since the latest log may be a phone's, which knows nothing of the engine.
+  def self.engine_running?(at:)
+    from_pi.where(timestamp: (at - ENGINE_WINDOW)..at).where("(data->>'obd_rpm')::float > 0").exists?
+  end
+
   # All the fuel burned in a stretch of time, idling included: a day's total is
   # what left the tank, not only what was burned between a drive's first and last
   # point. Each record's figure covers the time since the one before it.

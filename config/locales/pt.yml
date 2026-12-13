@@ -86,6 +86,17 @@ pt:
     changed: "Idioma alterado com sucesso"
     invalid: "Idioma inválido selecionado"
   dashboard:
+    top_bar:
+      trip: "Viagem"
+    status:
+      driving: "Dirigindo"
+      taxi: "Táxi"
+      walking: "Caminhando"
+      running: "Correndo"
+      cycling: "Pedalando"
+      idling: "Motor ligado"
+      parked: "Estacionado"
+      not_connected: "Sem conexão"
     gps:
       title: "Status do GPS"
       latitude: "Latitude"
@@ -658,6 +669,7 @@ pt:
       all_trips: "Todas as viagens"
   trip_logs:
     index:
+      last_location: "Última localização do carro: %{time}"
       distance: "Distância"
       duration: "Duração"
       max_speed: "Velocidade máxima"
