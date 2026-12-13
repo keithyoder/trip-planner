@@ -1,0 +1,7 @@
+.container.py-3 style="max-width: 540px"
+  - content_for :page_action
+    = button_to fuel_fill_up_path(@fill_up), method: :delete, class: 'btn btn-outline-danger', form: { data: { turbo_confirm: t('.confirm_delete') } } do
+      i.bi.bi-trash.me-1 aria-hidden="true"
+      = t('.delete')
+  = render 'shared/page_header', title: t('.title'), icon: 'bi-fuel-pump'
+  = render 'form', fill_up: @fill_up

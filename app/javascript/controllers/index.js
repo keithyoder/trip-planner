@@ -19,6 +19,9 @@ application.register("directions", DirectionsController)
 import FollowMapController from "./follow_map_controller"
 application.register("follow-map", FollowMapController)
 
+import FuelGaugeController from "./fuel_gauge_controller"
+application.register("fuel-gauge", FuelGaugeController)
+
 import HelloController from "./hello_controller"
 application.register("hello", HelloController)
 

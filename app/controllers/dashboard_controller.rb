@@ -54,6 +54,14 @@ class DashboardController < ApplicationController
     end
   end
 
+  # The fuel gauge's contents, fetched on its own so that the queries behind it
+  # don't run for every telemetry record.
+  def fuel
+    reading = Rails.cache.fetch('fuel/gauge', expires_in: 20.seconds) { Fuel::Gauge.new.reading }
+    render partial: 'dashboard/fuel_gauge',
+           locals: { gauge: Fuel::GaugePresenter.new(reading), zone: TelemetryLog.current_timezone }
+  end
+
   def todays_trips
     trip_detector = TripDetector.instance
     trips = trip_detector.todays_trips

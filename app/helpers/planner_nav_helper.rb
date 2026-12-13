@@ -24,18 +24,22 @@ module PlannerNavHelper
   # The links shown directly: the header on wide screens, the tab bar on phones.
   def planner_primary_links
     trip = planner_trip
-    links = [
+    [
       (planner_link(:overview, 'bi-map', trip_path(trip)) if trip),
       (planner_link(:routes, 'bi-signpost-split', trip_routes_path(trip)) if trip),
       planner_link(:trip_log, 'bi-clock-history', trip_logs_path)
     ].compact
-    # A menu holding a single link only hides it.
-    planner_secondary_links.one? ? links + planner_secondary_links : links
   end
 
-  # The links behind "More". Empty when there is only one, which is shown directly.
+  # The links behind "More". The trip's own pages drop out when there is no trip.
   def planner_more_links
-    planner_secondary_links.one? ? [] : planner_secondary_links
+    @planner_more_links ||= begin
+      trip = planner_trip
+      # The dashboard needs a full page load: it has its own layout and styles.
+      [*(planner_trip_pages(trip) if trip),
+       planner_link(:fuel, 'bi-fuel-pump', fuel_fill_ups_path),
+       planner_link(:live, 'bi-broadcast', dashboard_path, data: { turbo: false })]
+    end
   end
 
   def planner_more_active?
@@ -45,18 +49,10 @@ module PlannerNavHelper
   private
 
   # There is no link to the trip list: the header's mocó goes there.
-  def planner_secondary_links
-    @planner_secondary_links ||= begin
-      trip = planner_trip
-      links = []
-      if trip
-        links.push(planner_link(:waypoints, 'bi-geo-alt', trip_waypoints_path(trip)),
-                   planner_link(:budget, 'bi-wallet2', trip_budget_path(trip)),
-                   planner_link(:currencies, 'bi-currency-exchange', currencies_trip_path(trip)))
-      end
-      # A full page load: the dashboard has its own layout and styles.
-      links << planner_link(:live, 'bi-broadcast', dashboard_path, data: { turbo: false })
-    end
+  def planner_trip_pages(trip)
+    [planner_link(:waypoints, 'bi-geo-alt', trip_waypoints_path(trip)),
+     planner_link(:budget, 'bi-wallet2', trip_budget_path(trip)),
+     planner_link(:currencies, 'bi-currency-exchange', currencies_trip_path(trip))]
   end
 
   def planner_link(key, icon, path, data: {})
@@ -69,6 +65,7 @@ module PlannerNavHelper
     when 'routes', 'overpass' then :routes
     when 'trip_logs', 'stops', 'expenses' then :trip_log
     when 'waypoints' then :waypoints
+    when 'fill_ups' then :fuel
     when 'budgets' then :budget
     end
   end

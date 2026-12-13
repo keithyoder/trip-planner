@@ -2,16 +2,19 @@
 / Full page loads on leaving: this page's styles stop other pages from scrolling.
 header.dashboard-bar
   = link_to home_path_for(current_user), class: 'dashboard-bar-brand', aria: { label: t('landing.brand') }, data: { turbo: false } do
-    = image_tag 'landing/avatar-128.png', alt: '', width: 32, height: 32
+    = image_tag 'landing/avatar-128.png', class: 'dashboard-bar-mark', alt: '', width: 32, height: 32
+    / The carved wordmark where it fits, plain text on phones.
+    = image_tag 'landing/wordmark-xilo-756.png', class: 'dashboard-bar-wordmark', alt: '', width: 189, height: 36
+    span.dashboard-bar-title = t('landing.brand')
   nav.dashboard-bar-nav
     = link_to follow_path, class: 'dashboard-bar-link', data: { turbo: false } do
       i.bi.bi-calendar3 aria-hidden="true"
-      = t('follow.nav_days')
+      span.dashboard-bar-label = t('follow.nav_days')
     - trip = Landing::CurrentTrip.find if current_user.admin?
     - if trip
       = link_to trip_path(trip), class: 'dashboard-bar-link', data: { turbo: false } do
         i.bi.bi-map aria-hidden="true"
-        = t('dashboard.top_bar.trip')
+        span.dashboard-bar-label = t('dashboard.top_bar.trip')
   .dashboard-bar-lang role="group" aria-label=t('landing.language')
     - public_language_choices.each do |code, label, name|
       = button_to label, locale_path(locale: code), method: :post, lang: code, data: { turbo: false }, aria: { label: name, pressed: (I18n.locale.to_s == code).to_s }

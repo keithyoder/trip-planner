@@ -16,6 +16,16 @@ class DashboardTopBarTest < ActionDispatch::IntegrationTest
     assert_select '.dashboard-bar-lang button[aria-pressed=true]', 'EN'
   end
 
+  test 'it carries the site name and the home screen icon' do
+    sign_in users(:watcher)
+    get dashboard_path
+
+    assert_select 'title', 'Aqui no meu mocó'
+    assert_select '.dashboard-bar-title', 'Aqui no meu mocó'
+    assert_select 'link[rel=apple-touch-icon][href=?]', '/apple-touch-icon.png'
+    assert_operator Rails.public_path.join('apple-touch-icon.png').size, :>, 0
+  end
+
   test 'a viewer gets no link to the planner' do
     sign_in users(:watcher)
     get dashboard_path

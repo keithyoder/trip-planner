@@ -1,0 +1,42 @@
+/ The inside of the gauge's <details>: a chip that opens into the full card. The
+  outer element stays put between refreshes, so it stays open or closed.
+- color = !gauge.live? ? 'grey' : { normal: 'green', low: 'amber', very_low: 'red', unknown: 'grey' }[gauge.level]
+- filled = (gauge.fraction || 0).clamp(0, 1)
+summary aria-label=t('dashboard.fuel.title')
+  .fuel-chip class="fuel-#{color}"
+    i.bi.bi-fuel-pump-fill aria-hidden="true"
+    .fuel-chip-body
+      strong = gauge.litres
+      .fuel-bar
+        span style="width: #{(filled * 100).round}%"
+
+  .fuel-card class="fuel-#{color}"
+    .fuel-dial
+      / A half circle drawn as one path of length 100, so the dash is the percentage.
+      svg viewBox="0 0 150 84" aria-hidden="true"
+        path.fuel-track d="M 13 74 A 62 62 0 0 1 137 74" pathLength="100"
+        - if filled.positive?
+          path.fuel-level d="M 13 74 A 62 62 0 0 1 137 74" pathLength="100" stroke-dasharray="#{(filled * 100).round(1)} 100"
+      .fuel-centre
+        i.bi.bi-fuel-pump-fill aria-hidden="true"
+        strong = gauge.litres
+        - if gauge.level == :unknown
+          span = t('dashboard.fuel.no_full_tank')
+        - elsif gauge.range
+          span = t('dashboard.fuel.range', distance: gauge.range)
+    .fuel-figures
+      div
+        strong = gauge.recent_consumption
+        span = t('dashboard.fuel.recent', unit: gauge.consumption_unit, distance: gauge.recent_distance)
+      div
+        strong = gauge.km_since_fill
+        span = t('dashboard.fuel.since_fill', unit: gauge.distance_unit)
+    - if gauge.level == :very_low
+      p.fuel-note = t('dashboard.fuel.refuel')
+    - if !gauge.live? && gauge.as_of
+      p.fuel-note = t('dashboard.fuel.as_of', time: l(gauge.as_of.in_time_zone(zone), format: :short))
+
+- if current_user.admin?
+  = link_to new_fuel_fill_up_path, class: 'fuel-add', data: { turbo: false } do
+    i.bi.bi-plus-lg aria-hidden="true"
+    = t('fuel.fill_ups.index.add')

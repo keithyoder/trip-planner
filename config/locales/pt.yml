@@ -86,6 +86,14 @@ pt:
     changed: "Idioma alterado com sucesso"
     invalid: "Idioma inválido selecionado"
   dashboard:
+    fuel:
+      title: "Combustível"
+      range: "≈ %{distance} restantes"
+      no_full_tank: "sem tanque cheio ainda"
+      recent: "%{unit} · últimos %{distance}"
+      since_fill: "%{unit} desde abastecer"
+      refuel: "Abasteça agora"
+      as_of: "Dados de %{time}"
     top_bar:
       trip: "Viagem"
     status:
@@ -664,6 +672,7 @@ pt:
       more: "Mais"
       waypoints: "Pontos"
       budget: "Orçamento"
+      fuel: "Abastecimentos"
       currencies: "Moedas"
       live: "Painel ao vivo"
       all_trips: "Todas as viagens"
@@ -702,3 +711,44 @@ pt:
       distance: "Distância"
       avg_speed: "Velocidade média"
       max_speed: "Velocidade máxima"
+  activerecord:
+    models:
+      fuel/fill_up: "Abastecimento"
+    attributes:
+      fuel/fill_up:
+        filled_at: "Data e hora"
+        litres: "Litros"
+        fuel_type: "Combustível"
+        full_tank: "Completei o tanque"
+    errors:
+      models:
+        fuel/fill_up:
+          attributes:
+            filled_at:
+              in_future: "não pode estar no futuro"
+  fuel:
+    types:
+      gasoline: "Gasolina"
+      ethanol: "Etanol"
+    fill_ups:
+      index:
+        title: "Abastecimentos"
+        add: "Novo abastecimento"
+        empty: "Nenhum abastecimento registrado ainda."
+        full: "Tanque cheio"
+        partial: "Parcial"
+      new:
+        title: "Novo abastecimento"
+      edit:
+        title: "Editar abastecimento"
+        delete: "Excluir"
+        confirm_delete: "Excluir este abastecimento?"
+      form:
+        save: "Salvar"
+        full_tank_help: "Abastecido até a bomba parar. O marcador de combustível conta a partir do último tanque cheio."
+      create:
+        saved: "Abastecimento salvo."
+      update:
+        saved: "Abastecimento salvo."
+      destroy:
+        deleted: "Abastecimento excluído."
