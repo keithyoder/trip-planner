@@ -86,6 +86,7 @@ pt:
     changed: "Idioma alterado com sucesso"
     invalid: "Idioma inválido selecionado"
   dashboard:
+    recenter: "Voltar para a posição atual"
     wake_lock:
       keep: "Manter a tela ligada"
       refused: "O celular não deixou a tela ligada"

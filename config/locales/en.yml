@@ -86,6 +86,7 @@ en:
     changed: "Language changed successfully"
     invalid: "Invalid language selected"
   dashboard:
+    recenter: "Back to the current position"
     wake_lock:
       keep: "Keep screen on"
       refused: "Your phone won't keep the screen on"

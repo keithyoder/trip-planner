@@ -30,6 +30,7 @@ class DashboardTopBarTest < ActionDispatch::IntegrationTest
     sign_in users(:watcher)
     get dashboard_path
 
+    assert_select 'button#recenter[hidden][aria-label=?]', 'Back to the current position'
     assert_select '#wake-lock[hidden] button[aria-pressed=false][aria-label=?]', 'Keep screen on'
     assert_select '.translation_missing', 0
   end
