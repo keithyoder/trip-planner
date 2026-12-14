@@ -714,6 +714,9 @@ en:
       pressure: "Pressure"
       satellites: "Satellites"
       activities:
+        bus: "Bus"
+        train: "Train"
+        ferry: "Ferry"
         driving: "Driving"
         taxi: "Taxi"
         walking: "Walking"
@@ -722,6 +725,8 @@ en:
         stationary: "Stationary"
         unknown: "Unknown"
     summary:
+      mode: "Travelled by"
+      detected: "As detected"
       title: "Trip"
       start: "Start"
       end: "End"

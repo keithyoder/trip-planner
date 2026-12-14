@@ -32,7 +32,10 @@
         data-parked-car=@parked_car&.to_json
         data-car-icon=asset_path('car-icon.svg')
         style="min-height: 500px; height: 60vh;"
-        data-trip-logs="#{@trip_logs.map { |tl| { id: tl.id, coordinates: tl.display_coordinates.map { |c| [c[1], c[0]] }, indexed: tl.point_times.present?, name: tl.name, summary: @trip_summaries[tl.id] } }.to_json}"
+        data-trip-logs="#{@trip_logs.map { |tl| { id: tl.id, coordinates: tl.display_coordinates.map { |c| [c[1], c[0]] }, indexed: tl.point_times.present?, mode: tl.travel_mode, chosen_mode: tl.chosen_mode, name: tl.name, summary: @trip_summaries[tl.id] } }.to_json}"
         data-stops=@stops.to_json
         data-edit-label=t('trip_logs.stop.edit')
+        data-modes=(TripLog::MODES.map { |mode| [mode, t("trip_logs.point.activities.#{mode}")] }.to_json)
+        data-mode-label=t('trip_logs.summary.mode')
+        data-detected-label=t('trip_logs.summary.detected')
       ]

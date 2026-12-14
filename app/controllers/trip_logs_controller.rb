@@ -41,6 +41,16 @@ class TripLogsController < ApplicationController
     render json: TripLogs::PointPresenter.new(log, zone: TelemetryLog.timezone_at(log.timestamp)).as_json
   end
 
+  # Says what a trip was, when the telemetry can't: an empty choice goes back to
+  # what was detected. The stops around it depend on the answer.
+  def update
+    trip_log = TripLog.find(params[:id])
+    trip_log.update!(chosen_mode: params.require(:trip_log).permit(:chosen_mode)[:chosen_mode].presence)
+    Stops::Recorder.new.record([trip_log])
+
+    redirect_to trip_logs_path(date: day_of(trip_log)), status: :see_other
+  end
+
   def today
     @trip_logs = TripLog.today.recent
 
@@ -51,6 +61,11 @@ class TripLogsController < ApplicationController
   end
 
   private
+
+  # The calendar day the trip started on where we were, which is the page it is on.
+  def day_of(trip_log)
+    trip_log.start_time.in_time_zone(TelemetryLog.timezone_at(trip_log.start_time)).to_date
+  end
 
   def log_at_vertex(trip_log)
     time = trip_log.time_at(whole_number(:index))
@@ -85,7 +100,7 @@ class TripLogsController < ApplicationController
 
   # Built inside use_day_timezone, so its clock times are those of where we were.
   def day_stops
-    drives = @trip_logs.select { |trip_log| TripLogs::TripMode.for(trip_log) == 'driving' }
+    drives = @trip_logs.select { |trip_log| %w[driving ferry].include?(trip_log.travel_mode) }
 
     TripLogs::DayStops.new(drives, Stop.on_date(@date).recent.to_a).as_json
   end

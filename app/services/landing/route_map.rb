@@ -86,7 +86,7 @@ module Landing
       from = Time.find_zone!(TripPhase::ZONE).local(@trip.start_on.year, @trip.start_on.month, @trip.start_on.day)
       geojson_lines(ActiveRecord::Base.sanitize_sql_array([<<~SQL.squish, from]))
         SELECT ST_AsGeoJSON(ST_Simplify(geom::geometry, #{SIMPLIFY_TOLERANCE}, true), 5)
-        FROM trip_logs WHERE start_time >= ? AND geom IS NOT NULL
+        FROM trip_logs WHERE start_time >= ? AND geom IS NOT NULL AND #{TripLog::MODE_SQL} IN ('driving', 'ferry')
         ORDER BY start_time
       SQL
     end

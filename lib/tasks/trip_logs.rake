@@ -43,7 +43,7 @@ namespace :trip_logs do # rubocop:disable Metrics/BlockLength
        'pass force to match trips that already have a match'
   task :match, %i[date force] => :environment do |_t, args|
     date = args[:date] ? Date.parse(args[:date]) : Time.find_zone(TelemetryLog.current_timezone).today - 1
-    trips = Time.use_zone(TelemetryLog.timezone_on(date)) { TripLog.on_date(date).order(:start_time).to_a }
+    trips = Time.use_zone(TelemetryLog.timezone_on(date)) { TripLog.on_roads.on_date(date).order(:start_time).to_a }
     abort "No trips on #{date}" if trips.empty?
 
     matcher = Matching::TripMatcher.new

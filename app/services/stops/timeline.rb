@@ -3,8 +3,13 @@
 module Stops
   # The trips either side of one another, and how each was travelled.
   class Timeline
+    # Whether the car went somewhere: driven, or carried on a ferry.
     def car?(trip_log)
-      mode(trip_log) == 'driving'
+      %w[driving ferry].include?(mode(trip_log))
+    end
+
+    def ferry?(trip_log)
+      mode(trip_log) == 'ferry'
     end
 
     def on_foot?(trip_log)
@@ -48,7 +53,7 @@ module Stops
 
     # Without the geometry, which is large and not needed to pick a trip.
     def summaries
-      TripLog.select(:id, :start_time, :end_time)
+      TripLog.select(:id, :start_time, :end_time, :detected_mode, :chosen_mode)
     end
 
     def load(summary)
@@ -59,7 +64,7 @@ module Stops
     # again while one batch is reconciled.
     def mode(trip_log)
       @modes ||= {}
-      @modes.fetch(trip_log.id) { @modes[trip_log.id] = TripLogs::TripMode.for(trip_log) }
+      @modes.fetch(trip_log.id) { @modes[trip_log.id] = trip_log.travel_mode }
     end
   end
 end

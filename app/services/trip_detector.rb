@@ -300,6 +300,15 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     }
   end
 
+  # Metres of the unfinished trip that our car has driven: none on foot, in a taxi
+  # or on a ferry.
+  def driven_distance
+    ours = current_trip && current_trip[:movement_class] == :vehicle &&
+           current_trip[:points].any? { |log| !log.from_phone? && Telemetry::CarState.of(log.data) == :moving }
+
+    ours ? current_trip[:total_distance] : 0
+  end
+
   # Check if currently on a trip
   def currently_travelling?
     @currently_travelling
@@ -312,8 +321,10 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     attributes.merge!(matched_geom: nil, matched_at: nil) if line_changed?(attributes)
     TripLog.upsert(attributes, unique_by: :start_time) # start_time is the unique key
 
-    # Return the trip log
-    TripLog.find_by(start_time: trip_hash[:start_time])
+    # Classified once it is saved; chosen_mode is left alone, so a re-run keeps it.
+    TripLog.find_by(start_time: trip_hash[:start_time]).tap do |trip_log|
+      trip_log.update_columns(detected_mode: TripLogs::TripMode.for(trip_log))
+    end
   end
 
   def save_trips(trips)
@@ -454,8 +465,12 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     when 'walking', 'running' then :foot
     when 'cycling' then :cycling
     when 'automotive', 'driving' then :vehicle
-    else :vehicle unless log.from_phone?
+    else pi_movement_class(log) unless log.from_phone?
     end
+  end
+
+  def pi_movement_class(log)
+    Telemetry::CarState.carried?(log.data) ? :carried : :vehicle
   end
 
   def new_trip(log, speed)
@@ -491,6 +506,7 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   def continue_or_hold(trip, log, speed, distance_moved)
     next_class = movement_class(log)
     trip[:movement_class] ||= next_class
+    trip[:movement_class] = :vehicle if rolled_before_starting?(trip, log, next_class)
 
     if next_class.nil? || next_class == trip[:movement_class]
       flush_pending(trip)
@@ -501,12 +517,27 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     end
   end
 
+  # A trip that began with the engine off, too briefly to be a ferry, was a drive.
+  def rolled_before_starting?(trip, log, next_class)
+    trip[:movement_class] == :carried && next_class == :vehicle &&
+      log.timestamp - trip[:start_time] < Telemetry::CarState::FERRY_AFTER
+  end
+
+  # Whether the held fixes are enough to call it a new journey. Being carried also
+  # has to last, or a moment without revs would cut a drive in two.
+  def settled?(held, next_class)
+    return false if held.size < MODE_SWITCH_LOGS
+    return true unless next_class == :carried
+
+    held.last[:log].timestamp - held.first[:log].timestamp >= Telemetry::CarState::FERRY_AFTER
+  end
+
   # Returns the held fixes once there are MODE_SWITCH_LOGS of the new kind in a row.
   def hold_for_mode_switch(trip, fix, next_class)
     pending = (trip[:pending] ||= [])
     flush_pending(trip) if pending.any? && movement_class(pending.last[:log]) != next_class
     trip[:pending] << fix
-    return nil if trip[:pending].size < MODE_SWITCH_LOGS
+    return nil unless settled?(trip[:pending], next_class)
 
     held = trip[:pending]
     trip[:pending] = []
