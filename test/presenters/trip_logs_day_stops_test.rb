@@ -12,8 +12,9 @@ class TripLogsDayStopsTest < ActiveSupport::TestCase
 
   def trip(from, to, ends_at) = Trip.new(at(from), at(to), [[-34.95, -8.0], ends_at])
 
+  # English said outright: other tests can leave the process in another language.
   def pins(trips, stops = [])
-    TripLogs::DayStops.new(trips, stops).as_json
+    I18n.with_locale(:en) { TripLogs::DayStops.new(trips, stops).as_json }
   end
 
   test 'the gap between two trips is a stop where the first one ended' do
