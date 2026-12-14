@@ -32,7 +32,9 @@ module Dashboard
         distance: distance,
         speed: speed_data,
         elevation: elevation_data,
-        gps: gps_data,
+        gps: (gps_data unless car_only?),
+        car: away_from_car.car_position,
+        car_only: car_only?,
         device: log.data['device'],
         transport_mode: log.data['ios_activity'],
         situation: situation,
@@ -47,6 +49,16 @@ module Dashboard
 
     attr_reader :log, :trip_detector, :today_distance, :locale
 
+    def away_from_car
+      @away_from_car ||= AwayFromCar.new(at: log.timestamp)
+    end
+
+    # The Pi reporting from the parked car while we are elsewhere: news of the car,
+    # not of where we are or how fast we are going.
+    def car_only?
+      !log.from_phone? && away_from_car.away?
+    end
+
     def travelling?
       trip_detector&.currently_travelling? || false
     end
@@ -58,7 +70,8 @@ module Dashboard
     def situation
       if log.from_phone?
         Situation.for(log, car_log_near_phone)
-      elsif log.data['gps_speed'].to_f > Situation::CAR_MOVING_MPS
+      elsif %i[moving idling].include?(Telemetry::CarState.of(log.data))
+        # Engine on counts too: we are back in the car before it moves.
         :driving
       end
     end

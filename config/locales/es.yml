@@ -86,6 +86,7 @@ es:
     changed: "Idioma cambiado exitosamente"
     invalid: "Idioma no válido seleccionado"
   dashboard:
+    parked_car: "Coche estacionado"
     recenter: "Volver a la posición actual"
     wake_lock:
       keep: "Mantener la pantalla encendida"
