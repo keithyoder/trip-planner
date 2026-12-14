@@ -3,7 +3,7 @@ meta name="distance-unit" content=I18n.t('units.distance')
 meta name="app-locale" content=I18n.locale
 #dashboard-container
   / Map takes full screen - marked as permanent so Turbo doesn't touch it
-  #map style="height: 100%; width: 100%;" data-turbo-permanent="true" data-tile-url=ENV['WEB_TILES_URL'].presence
+  #map style="height: 100%; width: 100%;" data-turbo-permanent="true" data-tile-url=ENV['WEB_TILES_URL'].presence data-parked-label=t('dashboard.parked_car')
   
   / Top left header overlay
   

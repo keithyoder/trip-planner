@@ -150,8 +150,14 @@ function initializeDashboard() {
       received(data) {
         window.lastTelemetryUpdate = Date.now()
         const justStartedTravelling = data.travelling && !window.wasTravelling
+        const justLeftCar = data.car && !window.wasAway
+        window.wasAway = !!data.car
 
         this.updateDashboardWidgets(data)
+        if (justLeftCar) this.refreshDrives()
+
+        // News of the parked car only: nothing about our own track.
+        if (data.car_only) return
 
         if (data.gps && data.travelling) {
           if (justStartedTravelling && window.dashboardDataFetcher) {
@@ -185,8 +191,11 @@ function initializeDashboard() {
         // "automotive" from the phone is a taxi or our car; the server tells which.
         const mode = data.situation === 'taxi' ? 'taxi' : data.transport_mode
         window.engineOn = data.engine_on
-        this.updateTravellingStatus(data.travelling, mode)
-        this.updateMarkerMode(data)
+        // The parked car says nothing about how we are moving, until we have stopped.
+        const aboutUs = !data.car_only || !data.travelling
+        if (aboutUs) this.updateTravellingStatus(data.travelling, mode)
+        if (!data.car_only) this.updateMarkerMode(data)
+        this.updateParkedCar(data.car)
         this.updateOdometer(data.distance || 0)
         
         if (data.gps && data.gps.direction) {
@@ -196,8 +205,8 @@ function initializeDashboard() {
           }
         }
 
-        this.updateSpeedCircle(data.speed, data.travelling)
-        this.updateElevationIndicator(data.elevation)
+        if (aboutUs) this.updateSpeedCircle(data.speed, data.travelling)
+        if (!data.car_only) this.updateElevationIndicator(data.elevation)
         
         if (data.gps) {
           this.updateGPSWidget(data.gps)
@@ -489,6 +498,7 @@ function initializeDashboard() {
         if (data?.gps) {
           this.updateMarkerMode(data)
           this.updateMapLocation(data.gps)
+          this.updateParkedCar(data.car)
           
           // Initialize heading if available and travelling
           if (data.travelling && data.gps.heading !== undefined) {
@@ -532,6 +542,42 @@ function initializeDashboard() {
             this.plotTodaysTrips(newData.todays_trips.trips)
           }
         }
+      },
+
+      // While we are away on foot, the car keeps an icon of its own where we left it.
+      updateParkedCar(car) {
+        const map = window.dashboardMap
+        if (!map) return
+
+        if (!car) {
+          window.parkedCarMarker?.remove()
+          window.parkedCarMarker = null
+          return
+        }
+
+        // Two cars on the map would say nothing: our own marker is a person now.
+        if ((window.currentMarkerKind || 'car') === 'car') this.updateMarkerMode({ situation: 'on_foot', transport_mode: 'walking' })
+
+        if (!window.parkedCarMarker || !map.hasLayer(window.parkedCarMarker)) {
+          const label = document.getElementById('map').dataset.parkedLabel
+          const icon = L.divIcon({ className: 'parked-car', html: `<img src="${window.car_icon_path}" alt=""><span>P</span>`, iconSize: [40, 40], iconAnchor: [20, 20] })
+          window.parkedCarMarker = L.marker([car.lat, car.lon], { icon, title: label, alt: label, zIndexOffset: -100 }).addTo(map)
+        } else {
+          window.parkedCarMarker.setLatLng([car.lat, car.lon])
+        }
+      },
+
+      // Leaving the car ends the drive, so it moves over to today's finished ones.
+      // The server saves it just after sending the update that told us.
+      refreshDrives() {
+        setTimeout(async () => {
+          const fresh = await window.dashboardDataFetcher?.fetchDashboardData()
+          if (!fresh) return
+
+          window.currentTripPoints = fresh.trip_points || []
+          this.updateTripPolyline()
+          this.plotTodaysTrips(fresh.todays_trips?.trips)
+        }, 5000)
       },
 
       // Remembers the mode even before the marker exists, so the marker is created

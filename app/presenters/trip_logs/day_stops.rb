@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 module TripLogs
-  # The pins for one day on the trip log map: where the car was left. A saved Stop
-  # (see Stops::Recorder) gives its name, type and edit link; a gap between two drives
-  # with none, on days from before stops were recorded, still gets its pin. Visits to
-  # the same place share a pin.
+  # The pins for one day on the trip log map: where the car was left and what we
+  # visited. A saved Stop (see Stops::Recorder) gives its name, type and edit link; a
+  # gap between two drives with none, on days from before stops were recorded, still
+  # gets its pin. Stops at the same place share a pin. Places are numbered; parking we
+  # walked away from is not, being only where the car waited.
   class DayStops
     SAME_PLACE_METRES = 50
 
@@ -21,7 +22,7 @@ module TripLogs
     def as_json(*)
       places.map do |visits|
         { lat: visits.first.last.lat, lon: visits.first.last.lon,
-          label: visits.map(&:first).join(', '),
+          label: visits.filter_map(&:first).join(', '),
           stop_type: visits.filter_map { |_, visit| typed(visit.record) }.first,
           visits: visits.map { |number, visit| details(number, visit) } }
       end
@@ -33,9 +34,12 @@ module TripLogs
 
     # @return [Array<Array<[Integer, Visit]>>] numbered visits, grouped by place
     def places
-      visits.each.with_index(1).with_object([]) do |(visit, number), places|
+      number = 0
+
+      visits.each_with_object([]) do |visit, places|
+        numbered = [(number += 1 unless parking?(visit.record)), visit]
         place = places.find { |others| metres(others.first.last, visit) <= SAME_PLACE_METRES }
-        place ? place << [number, visit] : places << [[number, visit]]
+        place ? place << numbered : places << [numbered]
       end
     end
 
@@ -49,10 +53,14 @@ module TripLogs
     # Where the drawn line ends, so the pin sits on it.
     def gap(previous, following)
       lon, lat = previous.display_coordinates.last
-      record = stops.find { |stop| stop.start_time.between?(previous.end_time - 1.minute, following.start_time) }
+      record = parked_between(previous.end_time, following.start_time)
       stops.delete(record)
 
       Visit.new(lat: lat, lon: lon, from: previous.end_time, to: following.start_time, record: record)
+    end
+
+    def parked_between(from, to)
+      stops.find { |stop| !stop.on_foot? && stop.start_time.between?(from - 1.minute, to) }
     end
 
     def saved(stop)
@@ -62,8 +70,9 @@ module TripLogs
     def details(number, visit)
       record = visit.record
       name = record && (record.name.presence || (record.display_name if typed(record)))
+      heading = number ? I18n.t('trip_logs.stop.title', number: number) : I18n.t('waypoints.parking')
 
-      { title: [I18n.t('trip_logs.stop.title', number: number), name].compact.join(': '),
+      { title: [heading, (name unless name == heading)].compact.join(': '),
         rows: rows(visit),
         edit_url: record && Rails.application.routes.url_helpers.edit_stop_path(record) }
     end
@@ -83,6 +92,10 @@ module TripLogs
 
     def same_day?(visit)
       visit.from.in_time_zone(zone).to_date == visit.to.in_time_zone(zone).to_date
+    end
+
+    def parking?(record)
+      record.present? && record.parking?
     end
 
     # "routing" is what a stop is before anyone says what happened there.

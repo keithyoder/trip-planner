@@ -19,6 +19,10 @@ class DashboardController < ApplicationController
           return
         end
 
+        # Away from the car, the view opens on us, not on the car's latest report.
+        away = Dashboard::AwayFromCar.new(at: latest_log.timestamp)
+        latest_log = away.walker if away.away?
+
         trip_detector = TripDetector.instance
         trip_detector.todays_trips
         today_distance = calculate_today_distance(trip_detector)

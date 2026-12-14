@@ -14,6 +14,7 @@
 #  notes      :text
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
+#  on_foot    :boolean          default(FALSE), not null
 #
 class Stop < ApplicationRecord
   belongs_to :trip, optional: true

@@ -3,7 +3,7 @@
 # Turns the telemetry log stream into trips: runs of movement separated by stops
 # longer than a few minutes. Keeps state between calls so the live service only
 # reads new logs. Trips are saved as TripLog rows, and
-# Stops::Recorder keeps the stops between the car's drives in step with them.
+# Stops::Recorder keeps the stops between trips in step with them.
 class TripDetector # rubocop:disable Metrics/ClassLength
   MODE_THRESHOLDS = {
     'automotive' => { min_trip_distance: 200, min_trip_duration: 60 },
@@ -39,6 +39,7 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     @last_processed_timestamp = nil
     @current_incomplete_trip = nil
     @currently_travelling = false
+    @car_state = nil
   end
 
   # Calculate distance between two GPS coordinates in meters using Haversine formula
@@ -63,6 +64,7 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     @last_processed_timestamp = nil
     @current_incomplete_trip = nil
     @currently_travelling = false
+    @car_state = nil
   end
 
   # Detect trips for today
@@ -118,12 +120,16 @@ class TripDetector # rubocop:disable Metrics/ClassLength
       last_log = nil
       last_log_time = nil
       stopped_since = nil
+      @car_state = nil
     end
 
     new_trips = []
     next_trip_id = @cached_trips.length + 1
 
     logs.each do |log|
+      # Before the position check: a parked car under a roof still says it is parked.
+      @car_state = Telemetry::CarState.of(log.data) || @car_state unless log.from_phone?
+
       lat = log.data['gps_latitude']&.to_f
       lon = log.data['gps_longitude']&.to_f
       speed = log.data['gps_speed']&.to_f || 0
@@ -157,6 +163,17 @@ class TripDetector # rubocop:disable Metrics/ClassLength
           stopped_since = nil
         end
       end
+
+      # Engine off and the phone on the move under our own power: the drive is over,
+      # without waiting to see how long the car stays put.
+      if left_the_car?(current_trip, log)
+        next_trip_id += 1 if record_finalized_trip(new_trips, next_trip_id)
+        @current_trip = nil
+        stopped_since = nil
+      end
+
+      # The parked car's fixes are not part of a walk away from it.
+      next if parked_car_during_walk?(current_trip, log)
 
       # Determine if vehicle is moving
       min_log_speed, min_step = movement_limits(log, min_speed, max_stationary_distance)
@@ -324,14 +341,48 @@ class TripDetector # rubocop:disable Metrics/ClassLength
     return logs unless logs.any?(&:from_phone?)
 
     window = Dashboard::Situation::SAME_TIME_WINDOW
-    # Looked up in the database, not just this batch: the Pi's logs for these
-    # minutes may already have been processed in an earlier run.
-    moving_times = TelemetryLog.from_pi
-                               .where(timestamp: (logs.first.timestamp - window)..(logs.last.timestamp + window))
-                               .where("(data->>'gps_speed')::float > ?", Dashboard::Situation::CAR_MOVING_MPS)
-                               .order(:timestamp).pluck(:timestamp)
+    states = car_states(logs.first.timestamp - window, logs.last.timestamp + window)
+    moving_times = states.filter_map { |time, state| time if state == :moving }
 
-    logs.reject { |log| log.from_phone? && any_within?(moving_times, log.timestamp, window) }
+    logs.reject { |log| shadowed?(log, states, moving_times) }
+  end
+
+  def shadowed?(log, states, moving_times)
+    log.from_phone? && any_within?(moving_times, log.timestamp, Dashboard::Situation::SAME_TIME_WINDOW) &&
+      !walked_off?(log, states)
+  end
+
+  # Looked up in the database, not just the batch being detected: the Pi's logs for
+  # these minutes may already have been processed in an earlier run.
+  # @return [Array<Array(Time, Symbol)>] oldest first, only logs that can tell
+  def car_states(from, to)
+    fields = %w[gps_speed obd_rpm obd_battery_voltage]
+    values = fields.map { |field| Arel.sql("data->>'#{field}'") }
+
+    TelemetryLog.from_pi.where(timestamp: from..to).order(:timestamp).pluck(:timestamp, *values)
+                .filter_map do |time, *row|
+                  state = Telemetry::CarState.of(fields.zip(row).to_h)
+                  [time, state] if state
+                end
+  end
+
+  # On foot just after the engine went off, when the car was moving seconds ago.
+  def walked_off?(log, states)
+    return false unless movement_class(log) == :foot
+
+    later = states.bsearch_index { |time, _| time > log.timestamp } || states.size
+
+    later.positive? && states[later - 1].last == :parked
+  end
+
+  def left_the_car?(trip, log)
+    return false unless trip && trip[:movement_class] == :vehicle && @car_state == :parked
+
+    %i[foot cycling].include?(movement_class(log)) && trip[:points].any? { |point| !point.from_phone? }
+  end
+
+  def parked_car_during_walk?(trip, log)
+    !log.from_phone? && @car_state == :parked && %i[foot cycling].include?(trip&.dig(:movement_class))
   end
 
   # @param sorted_times [Array<Time>] ascending

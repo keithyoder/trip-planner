@@ -41,6 +41,18 @@ class TripLogsDayStopsTest < ActiveSupport::TestCase
     assert_equal '/stops/7/edit', pin[:visits].sole[:edit_url]
   end
 
+  test 'parking we walked from has no number, and the visit inside it does' do
+    point = ->(at) { RGeo::Geographic.spherical_factory(srid: 4326).point(*at) }
+    parked = Stop.new(id: 1, stop_type: :parking, geom: point.call(SHOP),
+                      start_time: at('09:13'), end_time: at('10:30'))
+    visit = Stop.new(id: 2, stop_type: :routing, on_foot: true, geom: point.call(HOME),
+                     start_time: at('09:25'), end_time: at('10:10'))
+    result = pins([trip('09:00', '09:13', SHOP), trip('10:30', '10:45', HOME)], [parked, visit])
+
+    assert_equal([['', 'parking'], ['1', nil]], result.map { |pin| pin.values_at(:label, :stop_type) })
+    assert_equal(['Parking', 'Stop 1'], result.map { |pin| pin[:visits].sole[:title] })
+  end
+
   test 'a stop we are still at has no end' do
     stop = Stop.new(id: 7, stop_type: :routing, start_time: at('09:13'),
                     geom: RGeo::Geographic.spherical_factory(srid: 4326).point(*SHOP))
