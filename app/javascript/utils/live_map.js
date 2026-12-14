@@ -58,13 +58,16 @@ function createFollower(map) {
 // white edge keeps them readable over all three.
 const LINES = {
   current: { color: "#e6007e", weight: 6 },
-  earlier: { color: "#5b2a86", weight: 5 }
+  earlier: { color: "#5b2a86", weight: 5 },
+  // Ferries and trains: dashed, being neither our driving nor our walking.
+  carried: { color: "#e6007e", weight: 5, dashArray: "6 10" }
 }
 
 export function tripLine(points, kind) {
   const style = LINES[kind]
 
   return L.featureGroup([
+    // Unbroken under a dashed line, so that a tap between the dashes still lands.
     L.polyline(points, { color: "#ffffff", weight: style.weight + 3, opacity: 1 }),
     L.polyline(points, { ...style, opacity: 1 })
   ])

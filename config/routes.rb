@@ -28,7 +28,7 @@ Rails.application.routes.draw do # rubocop:disable Metrics/BlockLength
     resources :fill_ups, except: :show
   end
 
-  resources :trip_logs, only: %i[index show] do
+  resources :trip_logs, only: %i[index show update] do
     collection do
       get :today
     end

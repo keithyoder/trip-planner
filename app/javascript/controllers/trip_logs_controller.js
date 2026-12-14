@@ -23,10 +23,11 @@ export default class extends Controller {
     } else {
       // One colour for the whole day: the pins say where one trip ends and the next begins.
       tripLogs.forEach(tripLog => {
-        const line = tripLine(tripLog.coordinates, 'current').addTo(this.mapManager.map)
+        const kind = ['ferry', 'train'].includes(tripLog.mode) ? 'carried' : 'current'
+        const line = tripLine(tripLog.coordinates, kind).addTo(this.mapManager.map)
         this.mapManager.polylines.push(line)
         this.attachPointHover(line, tripLog)
-        line.bindPopup(this.readoutContent(tripLog.summary.title, tripLog.summary.rows), { className: 'trip-summary-popup' })
+        line.bindPopup(this.tripContent(tripLog), { className: 'trip-summary-popup' })
       })
 
       // A trip ends where the car stopped moving and the next begins where it moved
@@ -49,6 +50,35 @@ export default class extends Controller {
     } else {
       this.showParkedCar()
     }
+  }
+
+  // The trip's summary, with a choice of what it was for when that was detected wrong.
+  tripContent(tripLog) {
+    const box = this.readoutContent(tripLog.summary.title, tripLog.summary.rows)
+    const { modes, modeLabel, detectedLabel } = this.containerTarget.dataset
+
+    const form = document.createElement('form')
+    form.method = 'post'
+    form.action = `/trip_logs/${tripLog.id}`
+    const hidden = (name, value) => {
+      const input = Object.assign(document.createElement('input'), { type: 'hidden', name, value })
+      form.append(input)
+    }
+    hidden('_method', 'patch')
+    hidden('authenticity_token', document.querySelector('meta[name="csrf-token"]')?.content || '')
+
+    const select = document.createElement('select')
+    select.name = 'trip_log[chosen_mode]'
+    select.className = 'form-select form-select-sm mt-2'
+    select.setAttribute('aria-label', modeLabel)
+    select.add(new Option(detectedLabel, ''))
+    JSON.parse(modes).forEach(([value, label]) => select.add(new Option(label, value)))
+    select.value = tripLog.chosen_mode || ''
+    select.addEventListener('change', () => form.requestSubmit())
+
+    form.append(select)
+    box.append(form)
+    return box
   }
 
   // A numbered pin, or the stop's own icon once someone has said what kind it was.

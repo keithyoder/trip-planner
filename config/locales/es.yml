@@ -710,6 +710,9 @@ es:
       pressure: "Presión"
       satellites: "Satélites"
       activities:
+        bus: "Autobús"
+        train: "Tren"
+        ferry: "Ferry"
         driving: "Conduciendo"
         taxi: "Taxi"
         walking: "Caminando"
@@ -718,6 +721,8 @@ es:
         stationary: "Detenido"
         unknown: "Desconocido"
     summary:
+      mode: "Medio de transporte"
+      detected: "Como se detectó"
       title: "Tramo"
       start: "Inicio"
       end: "Fin"

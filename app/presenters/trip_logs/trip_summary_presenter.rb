@@ -61,7 +61,7 @@ module TripLogs
     end
 
     def mode
-      key = TripMode.for(trip_log)
+      key = trip_log.travel_mode
       I18n.t("trip_logs.point.activities.#{key}", locale: locale) if key
     end
   end

@@ -13,6 +13,8 @@
 #  geom       :geography        geometry, 4326
 #  matched_geom :geography      line_string, 4326
 #  matched_at :datetime
+#  detected_mode :string
+#  chosen_mode   :string
 #  data       :jsonb            not null
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
@@ -20,6 +22,11 @@
 # The model is long for historical reasons: it carries the geometry-derived values and
 # the GeoJSON export that the trip log pages read. Splitting it is a separate change.
 class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
+  # What someone can say a trip was. The car itself only drives or is ferried.
+  MODES = %w[driving taxi bus train ferry walking running cycling].freeze
+  # A trip nothing is known about is old telemetry, long gone: it was a drive.
+  MODE_SQL = "COALESCE(chosen_mode, detected_mode, 'driving')"
+
   # has_many :telemetry_logs, dependent: :nullify
   belongs_to :trip, optional: true
 
@@ -28,6 +35,7 @@ class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   validates :geom, presence: true
 
   validate :end_time_after_start_time
+  validates :chosen_mode, inclusion: { in: MODES }, allow_nil: true
 
   scope :recent, -> { order(start_time: :desc) }
   scope :today, -> { where('start_time >= ?', Time.find_zone(TelemetryLog.current_timezone).now.beginning_of_day) }
@@ -35,6 +43,12 @@ class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   scope :between, ->(start_date, end_date) { where(start_time: start_date..end_date) }
   scope :unmatched, -> { where(trip_id: nil) }
   scope :needing_road_match, -> { where(matched_at: nil) }
+  # Our own car's drives, the only ones whose distance counts as driven.
+  scope :driven, -> { where("#{MODE_SQL} = 'driving'") }
+  # Where the car went, on its wheels or carried.
+  scope :by_car, -> { where("#{MODE_SQL} IN ('driving', 'ferry')") }
+  # Trips that followed roads, and so can be matched to them.
+  scope :on_roads, -> { where("#{MODE_SQL} NOT IN ('ferry', 'train')") }
 
   # Spatial queries
   scope :near, lambda { |lat, lon, distance_meters|
@@ -47,6 +61,16 @@ class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
 
   before_save :set_default_name, if: -> { name.blank? }
   after_save { @distance = @matched_coordinates = nil } # a new match changes both
+
+  # What someone said it was, else what was detected. Asked of the telemetry only for
+  # a trip that was saved without being classified.
+  def travel_mode
+    chosen_mode.presence || detected_mode || TripLogs::TripMode.for(self)
+  end
+
+  def driven?
+    [nil, 'driving'].include?(travel_mode)
+  end
 
   # Calculated from timestamps
   def duration
@@ -229,9 +253,12 @@ class TripLog < ApplicationRecord # rubocop:disable Metrics/ClassLength
   def self.summary_for(trip_logs)
     return default_summary if trip_logs.empty?
 
-    total_distance = trip_logs.sum(&:distance)
-    total_duration = trip_logs.sum(&:duration)
-    max_speed = trip_logs.filter_map(&:max_speed).max || 0
+    # Walking, taxis, trains and ferries are not driving: only the segment count
+    # takes them in.
+    drives = trip_logs.select(&:driven?)
+    total_distance = drives.sum(Units::Distance.new(0), &:distance)
+    total_duration = drives.sum(&:duration)
+    max_speed = drives.filter_map(&:max_speed).max || 0
 
     {
       total_trips: trip_logs.length,

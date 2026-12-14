@@ -49,7 +49,7 @@ class TelemetryGpsCleanupTest < ActiveSupport::TestCase
   end
 
   test 'sets the junk aside and rebuilds the trip without it' do
-    assert_operator TripLog.first.distance_km, :>, 60
+    assert_operator TripLog.all.sum(&:distance_km), :>, 60
 
     cleanup.call
 

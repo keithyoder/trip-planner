@@ -79,8 +79,8 @@ class DashboardController < ApplicationController
   private
 
   def calculate_today_distance(trip_detector)
-    distance_meters = TripLog.today.to_a.sum { |trip| trip.distance.to_f }
-    distance_meters += trip_detector.current_trip[:total_distance] if trip_detector.current_trip
+    distance_meters = TripLog.today.driven.to_a.sum { |trip| trip.distance.to_f }
+    distance_meters += trip_detector.driven_distance
     Units::Distance.new(distance_meters)
   end
 

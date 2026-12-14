@@ -74,7 +74,7 @@ module Matching
       first, last = matched_bounds(raw, trip_log)
       middle = raw[first..last]
       sent = thin(middle)
-      costing = COSTING.fetch(TripLogs::TripMode.for(trip_log), DEFAULT_COSTING)
+      costing = COSTING.fetch(trip_log.travel_mode, DEFAULT_COSTING)
       pieces = chunk(sent).map { |indexes| match_chunk(middle, indexes, costing, trip_log) }
       build_match(pieces, raw, first..last, sent.size, trip_log)
     end

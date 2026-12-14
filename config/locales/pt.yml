@@ -715,6 +715,9 @@ pt:
       pressure: "Pressão"
       satellites: "Satélites"
       activities:
+        bus: "Ônibus"
+        train: "Trem"
+        ferry: "Balsa"
         driving: "Dirigindo"
         taxi: "Táxi"
         walking: "Caminhando"
@@ -723,6 +726,8 @@ pt:
         stationary: "Parado"
         unknown: "Desconhecido"
     summary:
+      mode: "Meio de transporte"
+      detected: "Como detectado"
       title: "Trecho"
       start: "Início"
       end: "Fim"

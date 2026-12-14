@@ -3,8 +3,8 @@
 module Stops
   # Keeps a Stop for every place we spend time, of two kinds that can overlap:
   #
-  # - parking: from the end of a car drive until the car drives off. Walking or taking
-  #   a taxi leaves the car, and so this stop, where it is.
+  # - parking: from the end of a car drive until the car moves off, driven or ferried.
+  #   Walking or taking a taxi leaves the car, and so this stop, where it is.
   # - a visit (on_foot): somewhere we walked to and stayed, from the end of a walk
   #   until we walk or ride on from the same place.
   #
@@ -21,7 +21,7 @@ module Stops
     AT_CAR_METRES = 50
 
     # Types the recorder sets by itself, which say nothing anyone would mind losing.
-    AUTOMATIC_TYPES = %w[routing parking].freeze
+    AUTOMATIC_TYPES = %w[routing parking ferry_boarding ferry_disembarkment].freeze
 
     def initialize
       @timeline = Timeline.new
@@ -73,8 +73,17 @@ module Stops
       return discard(stop) if following && too_short?(drive, following)
 
       stop ||= Stop.new(on_foot: false)
-      stop.stop_type = :parking if stop.routing? && timeline.walked_between?(drive, following)
+      type = parking_type(drive, following)
+      stop.stop_type = type if type && AUTOMATIC_TYPES.include?(stop.stop_type)
       write(stop, drive, following)
+    end
+
+    # What the trips around a stop say it was, if they say anything.
+    def parking_type(drive, following)
+      return :ferry_boarding if following && timeline.ferry?(following)
+      return :ferry_disembarkment if timeline.ferry?(drive)
+
+      :parking if timeline.walked_between?(drive, following)
     end
 
     def reconcile_visit(walk)
