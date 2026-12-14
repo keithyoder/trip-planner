@@ -232,6 +232,7 @@ class TelemetrySyncService # rubocop:disable Metrics/ClassLength
     @was_travelling = is_currently_travelling
 
     check_for_unsaved_trips
+    Stops::Recorder.new.drive_off(@trip_detector.current_trip) if is_currently_travelling
   end
 
   def check_for_unsaved_trips

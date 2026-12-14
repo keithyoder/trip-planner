@@ -75,12 +75,19 @@ class TripLogsController < ApplicationController
 
   def load_day
     @trip_logs = TripLog.on_date(@date).order(:start_time).to_a
-    @stops = Stop.on_date(@date).recent.to_a
+    @stops = day_stops
     @summary = TripLog.summary_for(@trip_logs)
     @presenter = TripLogs::DaySummaryPresenter.new(@summary, TelemetryLog.total_fuel_used(@date.all_day))
     @parked_car = parked_car
     # Inside use_day_timezone, so Time.zone is where we were that day.
     @trip_summaries = @trip_logs.to_h { |log| [log.id, TripLogs::TripSummaryPresenter.new(log).as_json] }
+  end
+
+  # Built inside use_day_timezone, so its clock times are those of where we were.
+  def day_stops
+    drives = @trip_logs.select { |trip_log| TripLogs::TripMode.for(trip_log) == 'driving' }
+
+    TripLogs::DayStops.new(drives, Stop.on_date(@date).recent.to_a).as_json
   end
 
   # With no drive to draw, the map shows where the car was at the end of the day: its

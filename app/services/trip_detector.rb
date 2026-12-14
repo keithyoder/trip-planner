@@ -2,7 +2,8 @@
 
 # Turns the telemetry log stream into trips: runs of movement separated by stops
 # longer than a few minutes. Keeps state between calls so the live service only
-# reads new logs. Trips are saved as TripLog rows, which Stops::Detector then reads.
+# reads new logs. Trips are saved as TripLog rows, and
+# Stops::Recorder keeps the stops between the car's drives in step with them.
 class TripDetector # rubocop:disable Metrics/ClassLength
   MODE_THRESHOLDS = {
     'automotive' => { min_trip_distance: 200, min_trip_duration: 60 },
@@ -299,7 +300,9 @@ class TripDetector # rubocop:disable Metrics/ClassLength
   end
 
   def save_trips(trips)
-    trips.map { |trip| save_trip(trip) }
+    saved = trips.map { |trip| save_trip(trip) }
+    Stops::Recorder.new.record(saved)
+    saved
   end
 
   def detect_and_save_trips(**options)

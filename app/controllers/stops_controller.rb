@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Edits a detected stop (see Stops::Detector). Only the name, type and notes can
+# Edits a recorded stop (see Stops::Recorder). Only the name, type and notes can
 # change: its times and place come from the trip logs on either side of it.
 class StopsController < ApplicationController
   before_action :set_stop

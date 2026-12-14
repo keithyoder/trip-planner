@@ -684,6 +684,12 @@ es:
       live: "Panel en vivo"
       all_trips: "Todos los viajes"
   trip_logs:
+    stop:
+      still_here: "Aún aquí"
+      title: "Parada %{number}"
+      arrived: "Llegada"
+      left: "Salida"
+      edit: "Editar"
     index:
       last_location: "Última ubicación del coche: %{time}"
       distance: "Distancia"
