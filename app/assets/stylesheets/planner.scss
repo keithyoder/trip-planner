@@ -182,6 +182,31 @@
 // The readout when hovering a trip on the trip log map, and the summary a click opens.
 // Leaflet's own tooltip is a small white label; these hold a table of readings, so they
 // need room.
+// A teardrop whose point is on the place, with the stop's number inside it. The
+// shape is turned, not the marker: Leaflet positions the marker with a transform,
+// which a rotation on the same element would swing off the map.
+.stop-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.75rem;
+  white-space: nowrap;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 2px solid #fff;
+    border-radius: 50% 50% 50% 0;
+    background: #141414;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    rotate: -45deg;
+  }
+}
+
 .trip-point-tooltip {
   padding: 8px 10px;
   white-space: nowrap;

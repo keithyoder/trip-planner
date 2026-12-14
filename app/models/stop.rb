@@ -9,7 +9,7 @@
 #  name       :string
 #  stop_type  :integer          not null
 #  start_time :datetime         not null
-#  end_time   :datetime         not null
+#  end_time   :datetime
 #  geom       :geography        point, 4326
 #  notes      :text
 #  created_at :datetime         not null
@@ -25,18 +25,21 @@ class Stop < ApplicationRecord
   # ("something happened here"), just one is planned and one is detected.
   enum :stop_type, Waypoint.waypoint_types, default: :routing
 
-  validates :start_time, :end_time, :geom, presence: true
+  validates :start_time, :geom, presence: true
   validate :end_time_after_start_time
 
   scope :on_date, ->(date) { where('start_time >= ? AND start_time < ?', date.beginning_of_day, date.end_of_day) }
   scope :recent, -> { order(start_time: :asc) }
+  # Still there: the car has not driven off yet.
+  scope :ongoing, -> { where(end_time: nil) }
 
+  # Nil while we are still there, as is duration_minutes.
   def duration
-    (end_time - start_time).to_i
+    (end_time - start_time).to_i if end_time
   end
 
   def duration_minutes
-    (duration / 60.0).round(1)
+    (duration / 60.0).round(1) if duration
   end
 
   def location

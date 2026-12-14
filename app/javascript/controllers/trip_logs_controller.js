@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import L from "leaflet"
 import { MapManager } from "../utils/map_manager"
+import { tripLine } from "../utils/live_map"
 
 export default class extends Controller {
   static targets = ["container"]
@@ -20,9 +21,10 @@ export default class extends Controller {
     if (tripLogs.length === 0) {
       console.warn("No trip logs for this day")
     } else {
-      const colors = ['#3388ff', '#e07800', '#7b2d8b', '#00aacc', '#e53935']
-      tripLogs.forEach((tripLog, i) => {
-        const line = this.mapManager.addPolyline(tripLog.coordinates, { color: colors[i % colors.length], weight: 4, opacity: 0.8 })
+      // One colour for the whole day: the pins say where one trip ends and the next begins.
+      tripLogs.forEach(tripLog => {
+        const line = tripLine(tripLog.coordinates, 'current').addTo(this.mapManager.map)
+        this.mapManager.polylines.push(line)
         this.attachPointHover(line, tripLog)
         line.bindPopup(this.readoutContent(tripLog.summary.title, tripLog.summary.rows), { className: 'trip-summary-popup' })
       })
@@ -40,22 +42,37 @@ export default class extends Controller {
       }
     }
 
-    stops.forEach(stop => {
-      const marker = this.mapManager.addWaypointMarker(stop.lat, stop.lon, stop.stop_type, stop.name)
-      marker.bindPopup(`
-        <div style="text-align: center;">
-          <strong>${stop.name}</strong><br>
-          <small class="text-muted">${stop.duration_minutes} min</small><br>
-          <a href="${stop.edit_url}">Edit</a>
-        </div>
-      `)
-    })
+    stops.forEach(stop => this.addStop(stop))
 
     if (tripLogs.length > 0) {
       this.mapManager.fitPolylineBounds()
     } else {
       this.showParkedCar()
     }
+  }
+
+  // A numbered pin, or the stop's own icon once someone has said what kind it was.
+  addStop(stop) {
+    const content = document.createElement('div')
+    stop.visits.forEach(visit => {
+      const box = this.readoutContent(visit.title, visit.rows)
+      if (visit.edit_url) {
+        const link = document.createElement('a')
+        link.href = visit.edit_url
+        link.textContent = this.containerTarget.dataset.editLabel
+        box.append(link)
+      }
+      content.append(box)
+    })
+
+    this.stopMarker(stop).bindPopup(content, { className: 'trip-summary-popup' })
+  }
+
+  stopMarker(stop) {
+    if (stop.stop_type) return this.mapManager.addWaypointMarker(stop.lat, stop.lon, stop.stop_type)
+
+    const icon = L.divIcon({ className: 'stop-pin', html: `<span>${stop.label}</span>`, iconSize: [30, 30], iconAnchor: [15, 36], popupAnchor: [0, -34] })
+    return this.mapManager.addMarker(stop.lat, stop.lon, { icon, alt: stop.visits[0].title })
   }
 
   // A day without a drive: the map goes to the car, or to its stops when we have

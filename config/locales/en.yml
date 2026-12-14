@@ -688,6 +688,12 @@ en:
       live: "Live dashboard"
       all_trips: "All trips"
   trip_logs:
+    stop:
+      still_here: "Still here"
+      title: "Stop %{number}"
+      arrived: "Arrived"
+      left: "Left"
+      edit: "Edit"
     index:
       last_location: "Car's last known location: %{time}"
       distance: "Distance"

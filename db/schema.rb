@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "ltree"
   enable_extension "pg_catalog.plpgsql"
@@ -214,7 +214,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_140000) do
     t.string "name"
     t.integer "stop_type", null: false
     t.datetime "start_time", null: false
-    t.datetime "end_time", null: false
+    t.datetime "end_time"
     t.geometry "geom", limit: {srid: 4326, type: "st_point"}, null: false
     t.text "notes"
     t.datetime "created_at", null: false

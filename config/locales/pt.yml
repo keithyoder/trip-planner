@@ -689,6 +689,12 @@ pt:
       live: "Painel ao vivo"
       all_trips: "Todas as viagens"
   trip_logs:
+    stop:
+      still_here: "Ainda aqui"
+      title: "Parada %{number}"
+      arrived: "Chegada"
+      left: "Saída"
+      edit: "Editar"
     index:
       last_location: "Última localização do carro: %{time}"
       distance: "Distância"
