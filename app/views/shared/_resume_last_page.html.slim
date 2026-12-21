@@ -1,0 +1,38 @@
+/ Saved to the home screen, the site is reopened at the address it was saved from
+/ whenever the phone has closed it in the background. This goes back to the page
+/ last seen instead. Inline, because the landing and login pages load no script file.
+javascript:
+  (function () {
+    // Once per document: Turbo may run head scripts again as it moves between pages.
+    if (window.resumeLastPage) return;
+    window.resumeLastPage = true;
+
+    // An ordinary browser tab keeps its own place.
+    var standalone = navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+    if (!standalone) return;
+
+    var KEY = "lastPage";
+    // Signing in and out must not be replayed on the next launch.
+    var SKIP = /^\/(login|logout|users\/|spotify\/callback)/;
+    var here = function () { return location.pathname + location.search + location.hash; };
+    var remember = function () {
+      if (!SKIP.test(location.pathname)) localStorage.setItem(KEY, here());
+    };
+
+    // sessionStorage is empty only when the app has just been started, so moving
+    // around inside it (the Home link included) is never overridden.
+    if (!sessionStorage.getItem("launched")) {
+      sessionStorage.setItem("launched", "1");
+      var last = localStorage.getItem(KEY);
+      if (last && last !== here()) {
+        // Forgotten first: a page that no longer exists must not catch every later launch.
+        localStorage.removeItem(KEY);
+        location.replace(last);
+        return;
+      }
+    }
+
+    remember();
+    document.addEventListener("turbo:load", remember);
+    document.addEventListener("visibilitychange", remember);
+  })();
