@@ -135,7 +135,7 @@ Coverage polygons are fetched **by hand** with the `coverage:*` rake tasks, per 
 - `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` in the `.env` files. Redirect URIs in the Spotify app: `https://trip.tessi.com.br/spotify/callback`, and for local use `http://127.0.0.1:3000/spotify/callback` (Spotify rejects `localhost`). The app owner needs Premium.
 - Tokens are encrypted with a key derived from `secret_key_base`; if that changes, sign in again.
 - Spotify requires attribution, a link to the track, and cover art uncropped with nothing over it.
-- Followers search (10 results at most) and add straight to the playback queue from `/follow`, **with no approval** (`Follow::SongsController`, one Turbo frame). The brake is a per-person rate limit: 5 songs per 10 minutes, 30 searches per 5. It needs Spotify active on a device. A song already playing or in Spotify's queue (same URI, or same title and artists) is refused; the queue includes upcoming playlist songs, which count too. A new scope in `Client::SCOPE` only applies after signing in again.
+- Followers search (10 results at most) and add straight to the playback queue from `/follow`, **with no approval** (`Follow::SongsController`, one Turbo frame). The brake is a per-person rate limit: 5 songs per 10 minutes, 30 searches per 5. It needs Spotify active on a device. The box is shown only while the now-playing card is (CSS `:has` in `public.scss`), so it comes and goes without a reload. A song already playing or in Spotify's queue (same URI, or same title and artists) is refused; the queue includes upcoming playlist songs, which count too. A new scope in `Client::SCOPE` only applies after signing in again.
 
 ### Authentication
 
