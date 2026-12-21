@@ -224,6 +224,8 @@ html,body{margin:0;background:#141414}
 .now-playing-by{font-size:13px;line-height:20px;color:#bdb6aa}
 .page a.now-playing-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:13px}
 .now-playing-link svg{flex:none;color:#ffffff}
+/* Songs can be added only while one is playing: the box follows the now-playing card, which comes and goes on its own. */
+#dias:not(:has(.now-playing)) #songs{display:none}
 .songs{padding:24px;margin-bottom:48px}
 .songs p{margin:0}
 .songs-form{display:flex;gap:8px;margin-top:16px}

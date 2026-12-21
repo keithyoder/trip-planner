@@ -10,7 +10,8 @@ Selenium::WebDriver::Chrome::Service.driver_path = ENV.fetch('CHROMEDRIVER_PATH'
 
 # Chrome 158 rejects the "*" origin that Capybara 3.40 sends when it resets the
 # browser between tests, so every browser test errors in teardown. Clearing all
-# cookies is enough here: the app keeps nothing in local storage.
+# cookies is enough here: the only thing kept in local storage is the home-screen
+# app's last page, which an ordinary browser ignores (its test clears it itself).
 # Delete this once a Capybara release fixes
 # https://github.com/teamcapybara/capybara/issues/2865
 module ChromeWildcardOriginWorkaround
